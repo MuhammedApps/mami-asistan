@@ -1,0 +1,31 @@
+# Derlenmiş Linux paketinden Arch paketi üretir. Aynı klasöre
+# `flutter build linux --release` çıktısını "bundle" adıyla koyun.
+pkgname=mami-asistan
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Türkçe yapay zekâ asistanı"
+arch=('x86_64')
+url="https://github.com/MuhammedApps"
+license=('custom')
+depends=('gtk3' 'libsecret' 'xdg-utils')
+optdepends=(
+  'gnome-keyring: API anahtarını kalıcı ve güvenli saklama'
+  'alsa-utils: mikrofon kaydı'
+  'pipewire-alsa: PipeWire ile mikrofon'
+  'espeak-ng: Türkçe sesli yanıt'
+  'ffmpeg: kamera'
+  'libnotify: hatırlatıcı bildirimi'
+  'grim: Wayland (wlroots) ekran görüntüsü'
+  'maim: X11 ekran görüntüsü'
+)
+options=('!strip' '!debug')
+
+package() {
+  install -d "$pkgdir/opt/$pkgname" "$pkgdir/usr/bin"
+  cp -r "$startdir/bundle/." "$pkgdir/opt/$pkgname/"
+  ln -s "/opt/$pkgname/mami_asistan" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 "$startdir/mami-asistan.desktop" \
+    "$pkgdir/usr/share/applications/$pkgname.desktop"
+  install -Dm644 "$startdir/mami-asistan.png" \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/$pkgname.png"
+}

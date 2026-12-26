@@ -1,0 +1,270 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:mami_core/mami_core.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+/// Kürenin hareketi için 0..1 arası ses düzeyi.
+final audioLevel = ValueNotifier<double>(0);
+
+abstract interface class VoiceInput {
+  /// Konuşma bitince metni döndürür; iptal edilirse boş döner.
+  Future<String> listen({void Function(String partial)? onPartial});
+
+  /// Kaydı bitirip eldeki sesi işler.
+  Future<void> finish();
+  Future<void> cancel();
+}
+
+class VoiceException implements Exception {
+  VoiceException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Android sistem konuşma tanıyıcısı (tr-TR).
+class AndroidVoiceInput implements VoiceInput {
+  final _speech = SpeechToText();
+  Completer<String>? _done;
+  String _text = '';
+  bool _ready = false;
+
+  void _complete() {
+    final done = _done;
+    if (done != null && !done.isCompleted) done.complete(_text);
+    audioLevel.value = 0;
+  }
+
+  @override
+  Future<String> listen({void Function(String)? onPartial}) async {
+    _text = '';
+    if (!_ready) {
+      _ready = await _speech.initialize(
+        onStatus: (s) {
+          if (s == 'done') _complete();
+        },
+        onError: (e) {
+          final done = _done;
+          if (done == null || done.isCompleted) return;
+          if (e.errorMsg == 'error_no_match' ||
+              e.errorMsg == 'error_speech_timeout') {
+            _complete();
+          } else {
+            done.completeError(
+                VoiceException('Ses tanıma hatası: ${e.errorMsg}'));
+          }
+        },
+      );
+    }
+    if (!_ready) {
+      throw VoiceException('Ses tanıma kullanılamıyor. Mikrofon iznini ve '
+          'cihazdaki konuşma tanıma hizmetini kontrol edin.');
+    }
+    final done = _done = Completer<String>();
+    await _speech.listen(
+      onResult: (r) {
+        _text = r.recognizedWords;
+        onPartial?.call(_text);
+        if (r.finalResult) _complete();
+      },
+      onSoundLevelChange: (db) =>
+          audioLevel.value = ((db + 2) / 12).clamp(0.0, 1.0),
+      listenOptions: SpeechListenOptions(
+        localeId: 'tr_TR',
+        listenFor: const Duration(seconds: 60),
+        pauseFor: const Duration(seconds: 3),
+      ),
+    );
+    return done.future.timeout(const Duration(seconds: 70), onTimeout: () {
+      _speech.stop();
+      return _text;
+    });
+  }
+
+  @override
+  Future<void> finish() => _speech.stop();
+
+  @override
+  Future<void> cancel() async {
+    _text = '';
+    await _speech.cancel();
+    _complete();
+  }
+}
+
+/// Linux: `arecord` ile ham ses kaydı alınır, Gemini yazıya döker.
+/// İnternet ve API anahtarı gerektirir.
+class LinuxVoiceInput implements VoiceInput {
+  LinuxVoiceInput(this.transcribe);
+  final Future<String> Function(List<int> wav) transcribe;
+
+  static const rate = 16000;
+  Process? _process;
+  bool _cancelled = false;
+
+  @override
+  Future<String> listen({void Function(String)? onPartial}) async {
+    _cancelled = false;
+    final Process process;
+    try {
+      process = await Process.start('arecord',
+          ['-q', '-t', 'raw', '-f', 'S16_LE', '-r', '$rate', '-c', '1']);
+    } on ProcessException {
+      throw VoiceException(
+          '"arecord" bulunamadı. alsa-utils paketini kurun.');
+    }
+    _process = process;
+    unawaited(process.stderr.drain<void>());
+    final pcm = BytesBuilder();
+    var spoke = false;
+    var silentBytes = 0;
+    await for (final chunk in process.stdout) {
+      pcm.add(chunk);
+      final level = rmsLevel(chunk);
+      audioLevel.value = level;
+      if (level > 0.18) {
+        spoke = true;
+        silentBytes = 0;
+      } else {
+        silentBytes += chunk.length;
+      }
+      const second = rate * 2;
+      // Konuşmadan sonra 1,8 sn sessizlik, hiç konuşma yoksa 8 sn, en çok 60 sn.
+      if ((spoke && silentBytes > second * 1.8) ||
+          (!spoke && pcm.length > second * 8) ||
+          pcm.length > second * 60) {
+        process.kill();
+        break;
+      }
+    }
+    _process = null;
+    audioLevel.value = 0;
+    if (_cancelled) return '';
+    if (pcm.isEmpty) {
+      throw VoiceException('Mikrofondan ses alınamadı.');
+    }
+    if (!spoke) return '';
+    onPartial?.call('Yazıya dökülüyor…');
+    final text = await transcribe(wavFromPcm(pcm.takeBytes(), rate));
+    return _cancelled ? '' : text;
+  }
+
+  @override
+  Future<void> finish() async => _process?.kill();
+
+  @override
+  Future<void> cancel() async {
+    _cancelled = true;
+    _process?.kill();
+  }
+}
+
+double rmsLevel(List<int> bytes) {
+  if (bytes.length < 2) return 0;
+  final data = ByteData.sublistView(Uint8List.fromList(bytes));
+  var sum = 0.0;
+  final n = bytes.length ~/ 2;
+  for (var i = 0; i < n; i++) {
+    final v = data.getInt16(i * 2, Endian.little) / 32768;
+    sum += v * v;
+  }
+  return (sqrt(sum / n) * 6).clamp(0.0, 1.0);
+}
+
+Uint8List wavFromPcm(Uint8List pcm, int rate) {
+  final header = ByteData(44);
+  void tag(int at, String s) {
+    for (var i = 0; i < 4; i++) {
+      header.setUint8(at + i, s.codeUnitAt(i));
+    }
+  }
+
+  tag(0, 'RIFF');
+  header.setUint32(4, 36 + pcm.length, Endian.little);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  header.setUint32(16, 16, Endian.little);
+  header.setUint16(20, 1, Endian.little);
+  header.setUint16(22, 1, Endian.little);
+  header.setUint32(24, rate, Endian.little);
+  header.setUint32(28, rate * 2, Endian.little);
+  header.setUint16(32, 2, Endian.little);
+  header.setUint16(34, 16, Endian.little);
+  tag(36, 'data');
+  header.setUint32(40, pcm.length, Endian.little);
+  return (BytesBuilder()
+        ..add(header.buffer.asUint8List())
+        ..add(pcm))
+      .toBytes();
+}
+
+/// Android TTS motoru (çevrimdışı Türkçe ses yüklüyse internetsiz çalışır).
+class AndroidSpeaker implements Speaker {
+  AndroidSpeaker(this.rate);
+  final double Function() rate;
+  final _tts = FlutterTts();
+  bool _ready = false;
+
+  @override
+  Future<void> speak(String text) async {
+    if (!_ready) {
+      final ok = await _tts.isLanguageAvailable('tr-TR');
+      if (ok != true) throw VoiceException('Türkçe ses paketi yüklü değil.');
+      await _tts.setLanguage('tr-TR');
+      await _tts.awaitSpeakCompletion(true);
+      var beat = false;
+      _tts.setProgressHandler((text, start, end, word) {
+        beat = !beat;
+        audioLevel.value = beat ? 0.8 : 0.4;
+      });
+      _ready = true;
+    }
+    // Android'de 0.5 normal hızdır.
+    await _tts.setSpeechRate(0.5 * rate());
+    try {
+      // Motorun tek seferlik metin sınırı 4000 karakterdir.
+      await _tts.speak(text.length > 3900 ? text.substring(0, 3900) : text);
+    } finally {
+      audioLevel.value = 0;
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    await _tts.stop();
+    audioLevel.value = 0;
+  }
+}
+
+/// Linux: espeak-ng (tamamen çevrimdışı).
+class LinuxSpeaker implements Speaker {
+  LinuxSpeaker(this.rate);
+  final double Function() rate;
+  Process? _process;
+
+  @override
+  Future<void> speak(String text) async {
+    await stop();
+    final process = await Process.start(
+        'espeak-ng', ['-v', 'tr', '-s', '${(165 * rate()).round()}', '--stdin']);
+    _process = process;
+    unawaited(process.stdout.drain<void>());
+    unawaited(process.stderr.drain<void>());
+    process.stdin.add(utf8.encode(text));
+    await process.stdin.close();
+    await process.exitCode;
+    if (identical(_process, process)) _process = null;
+  }
+
+  @override
+  Future<void> stop() async {
+    _process?.kill();
+    _process = null;
+  }
+}

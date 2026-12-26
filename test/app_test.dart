@@ -1,0 +1,95 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mami_asistan/app_state.dart';
+import 'package:mami_asistan/main.dart';
+import 'package:mami_asistan/services/device.dart';
+import 'package:mami_asistan/services/voice.dart';
+import 'package:mami_core/mami_core.dart';
+
+import 'fakes.dart';
+
+void main() {
+  late Directory dir;
+  late AppState app;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('mami_ui');
+    app = fakeApp(dir);
+  });
+  tearDown(() => dir.delete(recursive: true));
+
+  Future<void> open(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MamiApp(app));
+    await tester.pumpAndSettle();
+  }
+
+  for (final size in const [
+    Size(360, 740),
+    Size(800, 600),
+    Size(1024, 700),
+    Size(1366, 768),
+  ]) {
+    testWidgets('tüm ekranlar ${size.width.toInt()} px genişlikte taşmaz',
+        (tester) async {
+      await open(tester, size);
+      for (final section in Section.values) {
+        app.go(section);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: section.label);
+      }
+    });
+  }
+
+  testWidgets('masaüstünde referans panelleri görünür', (tester) async {
+    await open(tester, const Size(1366, 860));
+    for (final text in [
+      'MAMI ASİSTAN',
+      'HIZLI ERİŞİM',
+      'AKTİF GÖREVLER',
+      'HATIRLATICILAR',
+      'SİSTEM DURUMU',
+      'Size nasıl yardımcı olabilirim?',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+  });
+
+  testWidgets('klavye düğmesi mobilde yazı alanını açar', (tester) async {
+    await open(tester, const Size(360, 740));
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byTooltip('Klavye'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('cihaz işlemi onay penceresi gösterir', (tester) async {
+    await open(tester, const Size(1366, 768));
+    final result = app.controller
+        .performAction(const DeviceAction(ActionType.setVolume, '20'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ses düzeyini %20 yap'), findsOneWidget);
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
+    expect(await result, 'İşlem iptal edildi.');
+  });
+
+  test('.desktop dosyalarında Türkçe ada göre uygulama bulunur', () async {
+    File('${dir.path}/org.ornek.Calc.desktop').writeAsStringSync(
+        '[Desktop Entry]\nName=Calculator\nName[tr]=Hesap Makinesi\n');
+    expect(await findDesktopId('hesap makinesi', [dir]), 'org.ornek.Calc');
+    expect(await findDesktopId('olmayan', [dir]), isNull);
+  });
+
+  test('WAV başlığı ve ses düzeyi', () {
+    final wav = wavFromPcm(Uint8List(3200), 16000);
+    expect(wav.length, 3244);
+    expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
+    expect(rmsLevel(Uint8List(100)), 0);
+  });
+}

@@ -1,0 +1,101 @@
+# Kurulum Rehberi
+
+## 1. APK ve Linux paketini GitHub'da derletme (en kolay yol)
+
+1. GitHub'da boş bir depo açın (ör. `mami-asistan`).
+2. Projeyi yükleyin:
+   ```bash
+   cd mami_asistan
+   git init && git add . && git commit -m "MAMI Asistan"
+   git branch -M main
+   git remote add origin https://github.com/KULLANICI/mami-asistan.git
+   git push -u origin main
+   ```
+   `.github` klasörünün de yüklendiğinden emin olun (gizli klasördür).
+3. Deponun **Actions** sekmesinde "Test et ve derle" çalışır.
+4. İş bitince sayfanın altındaki **Artifacts** bölümünden indirin:
+   `mami-asistan-apk`, `mami-asistan-linux`, `mami-asistan-arch`,
+   `ekran-goruntuleri`.
+
+Bir adım kırmızı olursa günlüğü paylaşın; henüz hiç çalıştırılmadı (bkz. DURUM.md).
+
+## 2. Kendi bilgisayarınızda derleme
+
+Flutter 3.50.4 gerekir (https://docs.flutter.dev/install).
+
+```bash
+flutter pub get
+(cd packages/mami_core && dart pub get && dart test)
+flutter test
+flutter build apk --release      # Android SDK ve JDK 17 gerekir
+flutter build linux --release
+```
+
+Arch derleme bağımlılıkları:
+```bash
+sudo pacman -S --needed base-devel clang cmake ninja pkgconf gtk3 libsecret jsoncpp
+```
+
+### İmza (isteğe bağlı, Connect ile aynı yöntem)
+Depo ayarlarında `SIGNING_KEYSTORE_BASE64` ve `SIGNING_PASSWORD` gizli
+değişkenlerini tanımlarsanız APK bu anahtarla imzalanır (anahtar takma adı
+`connect`). GitHub gizli değişkenleri depoya özeldir; Connect'tekileri yeni
+depoya ayrıca eklemeniz gerekir. Tanımlamazsanız debug anahtarı kullanılır.
+
+## 3. Android'e kurulum (Android 15+)
+
+APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
+
+- Sesli sohbet için cihazda bir konuşma tanıma hizmeti (ör. Google) gerekir.
+- Sesli yanıt için: Ayarlar > Metin okuma > Türkçe ses verisini indirin.
+- APK, derleyen makinenin debug anahtarıyla imzalanır. GitHub her derlemede
+  yeni anahtar üretebilir; güncellerken eski sürümü kaldırmanız gerekebilir
+  (**veriler silinir**). Kalıcı çözüm için kendi keystore'unuzu tanımlayın:
+  https://docs.flutter.dev/deployment/android#sign-the-app
+
+## 4. Linux'a kurulum
+
+### Arch Linux
+```bash
+sudo pacman -U mami-asistan-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify
+# Ekran görüntüsü: ortamınıza göre grim, spectacle, gnome-screenshot, maim veya scrot
+```
+
+### Mint ve diğerleri
+```bash
+tar xzf mami-asistan-linux-x64.tar.gz && cd mami-asistan-linux-x64
+./install.sh
+sudo apt install libsecret-1-0 gnome-keyring alsa-utils espeak-ng ffmpeg libnotify-bin maim
+```
+
+| Araç | Ne için | Yoksa |
+|---|---|---|
+| gnome-keyring / KWallet | Anahtarı saklama | Anahtar her açılışta yeniden girilir |
+| alsa-utils | Mikrofon | Sesli giriş çalışmaz |
+| espeak-ng | Sesli yanıt | Yalnızca yazılı yanıt |
+| ffmpeg | Kamera (`/dev/video0`) | Kamera çalışmaz |
+| libnotify | Sistem bildirimi | Uyarı yalnızca uygulama içinde |
+
+### Eski bilgisayarlar
+- Ayarlar > Animasyonlar > **Az** veya **Kapalı**.
+- Ekran boş kalırsa veya OpenGL hatası alırsanız:
+  `LIBGL_ALWAYS_SOFTWARE=1 mami-asistan`
+
+## 5. Gemini API anahtarı
+
+1. https://aistudio.google.com/apikey adresinden anahtar oluşturun.
+2. Ücretsiz kalmak için projede **faturalandırmayı açmayın**.
+3. Uygulamada Ayarlar > API anahtarı > Kaydet > Bağlantıyı dene.
+
+Model listesi ve ücretsiz limitler Google tarafından değiştirilebilir. "Model
+bulunamadı" uyarısında Ayarlar'dan başka bir model seçin.
+
+## 6. Örnek komutlar (internetsiz çalışır)
+
+`saat kaç` · `görev ekle: rapor yaz` · `görevlerim` · `not al: süt al` ·
+`bunu hatırla: kahveyi sade içerim` · `10 dakika sonra çayı hatırlat` ·
+`yarın 09:00 rapor gönder hatırlat` · `12*(3+4) kaç` · `sesi %40 yap` ·
+`youtube.com aç` · `feneri aç` (Android)
+
+Kısayollar (Linux): `Esc` durdur, `Ctrl+N` yeni sohbet.

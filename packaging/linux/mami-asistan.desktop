@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MAMI Asistan
+Comment=Türkçe yapay zekâ asistanı
+Exec=mami-asistan
+Icon=mami-asistan
+Terminal=false
+Categories=Utility;
+StartupWMClass=com.muhammedapps.mamiasistan

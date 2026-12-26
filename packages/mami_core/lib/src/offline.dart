@@ -1,0 +1,267 @@
+import 'platform.dart';
+import 'turkish.dart';
+
+/// İnternetsiz ve API kotası harcamadan çalışan Türkçe komutlar.
+sealed class Command {
+  const Command();
+}
+
+class TimeCommand extends Command {
+  const TimeCommand();
+}
+
+class DateCommand extends Command {
+  const DateCommand();
+}
+
+class AddTaskCommand extends Command {
+  const AddTaskCommand(this.title);
+  final String title;
+}
+
+class ListTasksCommand extends Command {
+  const ListTasksCommand();
+}
+
+class AddReminderCommand extends Command {
+  const AddReminderCommand(this.text, this.at);
+  final String text;
+  final DateTime at;
+}
+
+class ListRemindersCommand extends Command {
+  const ListRemindersCommand();
+}
+
+class RememberCommand extends Command {
+  const RememberCommand(this.text, {this.isNote = false});
+  final String text;
+  final bool isNote;
+}
+
+class CalculateCommand extends Command {
+  const CalculateCommand(this.expression, this.result);
+  final String expression;
+  final double result;
+}
+
+class DeviceCommand extends Command {
+  const DeviceCommand(this.action);
+  final DeviceAction action;
+}
+
+/// Tanınmazsa null döner (mesaj Gemini'ye gider).
+Command? parseCommand(String input, DateTime now) {
+  final text = input.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (text.isEmpty) return null;
+  final low = trLower(text).replaceAll(RegExp(r'[?.!]+$'), '').trim();
+
+  if (RegExp(r'^(şu an )?saat (kaç|kaç oldu)$').hasMatch(low)) {
+    return const TimeCommand();
+  }
+  if (RegExp(r'^(bugün )?(günlerden ne|tarih ne|bugünün tarihi( ne)?|ayın kaçı)$')
+      .hasMatch(low)) {
+    return const DateCommand();
+  }
+  if (RegExp(r'^(görevlerim|görevleri (göster|listele)|görev listesi)$')
+      .hasMatch(low)) {
+    return const ListTasksCommand();
+  }
+  if (RegExp(r'^(hatırlatıcılarım|hatırlatıcıları (göster|listele))$')
+      .hasMatch(low)) {
+    return const ListRemindersCommand();
+  }
+
+  // Aynı uzunlukta olduğu için eşleşme konumları özgün metinde geçerlidir.
+  final lowFull = trLower(text);
+  String? after(RegExp prefix) {
+    final m = prefix.firstMatch(lowFull);
+    if (m == null) return null;
+    final rest = text.substring(m.end).trim();
+    return rest.isEmpty ? null : rest;
+  }
+
+  var rest = after(RegExp(r'^(görev ekle|yeni görev)\s*[:,-]?\s+'));
+  if (rest != null) return AddTaskCommand(rest);
+  rest = after(RegExp(r'^(not al|not ekle)\s*[:,-]?\s+'));
+  if (rest != null) return RememberCommand(rest, isNote: true);
+  rest = after(RegExp(r'^(bunu hatırla|aklında tut|hafızana al)\s*[:,-]?\s+'));
+  if (rest != null) return RememberCommand(rest);
+
+  final reminder = _parseReminder(text, lowFull, now);
+  if (reminder != null) return reminder;
+
+  final volume =
+      RegExp(r'^ses(i| düzeyini| seviyesini)? (yüzde |%)?(\d{1,3}) ?(yap|ayarla)$')
+          .firstMatch(low);
+  if (volume != null) {
+    final v = int.parse(volume[3]!).clamp(0, 100);
+    return DeviceCommand(DeviceAction(ActionType.setVolume, '$v'));
+  }
+  final torch = RegExp(r'^(el )?fener(i)? (aç|kapat)$').firstMatch(low);
+  if (torch != null) {
+    return DeviceCommand(
+        DeviceAction(ActionType.torch, torch[3] == 'aç' ? 'on' : 'off'));
+  }
+  if (RegExp(r'^(sistem )?ayarları(nı)? aç$').hasMatch(low)) {
+    return const DeviceCommand(DeviceAction(ActionType.openSettings, ''));
+  }
+  final url =
+      RegExp(r'^((https?://)?[\w-]+(\.[\w-]+)+(/\S*)?) (adresini |sitesini )?aç$')
+          .firstMatch(low);
+  if (url != null) {
+    var u = text.substring(0, url[1]!.length);
+    if (!u.contains('://')) u = 'https://$u';
+    return DeviceCommand(DeviceAction(ActionType.openUrl, u));
+  }
+  final app = RegExp(r'^(.{2,40}?) (uygulamasını )?aç$').firstMatch(low);
+  if (app != null && app[1]!.split(' ').length <= 3) {
+    return DeviceCommand(DeviceAction(
+        ActionType.openApp, text.substring(0, app[1]!.length).trim()));
+  }
+
+  var expr = low.replaceFirst(RegExp(r'^hesapla\s*:?\s*'), '');
+  expr = expr.replaceFirst(RegExp(r'\s*(kaç( eder)?|=)$'), '');
+  if (RegExp(r'^[\d\s.,+\-*/x×÷()]+$').hasMatch(expr) &&
+      RegExp(r'\d\s*[+\-*/x×÷]\s*[\d(]|\)\s*[+\-*/x×÷]').hasMatch(expr)) {
+    final value = evaluate(expr);
+    if (value != null) return CalculateCommand(expr, value);
+  }
+  return null;
+}
+
+/// "18:00'de toplantıyı hatırlat", "yarın 9:30 rapor hatırlat",
+/// "10 dakika sonra çayı hatırlat".
+AddReminderCommand? _parseReminder(String text, String low, DateTime now) {
+  final verb = RegExp(r'\s*(bana )?(hatırlat(ır mısın)?)[.!?]*$').firstMatch(low);
+  if (verb == null) return null;
+  var body = low.substring(0, verb.start);
+  var original = text.substring(0, verb.start);
+
+  String cut(Match m) {
+    original = original.replaceRange(m.start, m.end, ' ');
+    return body = body.replaceRange(m.start, m.end, ' ');
+  }
+
+  DateTime? at;
+  final rel =
+      RegExp(r'(\d{1,4}) (saniye|dakika|dk|saat|gün) sonra').firstMatch(body);
+  if (rel != null) {
+    final n = int.parse(rel[1]!);
+    at = now.add(switch (rel[2]) {
+      'saniye' => Duration(seconds: n),
+      'saat' => Duration(hours: n),
+      'gün' => Duration(days: n),
+      _ => Duration(minutes: n),
+    });
+    cut(rel);
+  } else {
+    var dayOffset = 0;
+    final day = RegExp(r'(^|\s)(bugün|yarın)(\s|$)').firstMatch(body);
+    if (day != null) {
+      dayOffset = day[2] == 'yarın' ? 1 : 0;
+      cut(day);
+    }
+    final clock = RegExp(
+            r"(saat )?\b(\d{1,2})[:.](\d{2})(['’]?(de|da|te|ta|ye|ya|e|a))?(?=\s|$)")
+        .firstMatch(body);
+    final hourOnly = clock != null
+        ? null
+        : RegExp(r"saat (\d{1,2})(['’]?(de|da|te|ta|ye|ya|e|a))?(?=\s|$)")
+            .firstMatch(body);
+    if (clock == null && hourOnly == null) return null;
+    final h = int.parse(clock?[2] ?? hourOnly![1]!);
+    final min = int.parse(clock?[3] ?? '0');
+    if (h > 23 || min > 59) return null;
+    at = DateTime(now.year, now.month, now.day + dayOffset, h, min);
+    if (!at.isAfter(now)) {
+      if (day?[2] == 'bugün') return null; // Geçmiş saat: modele bırak.
+      at = DateTime(now.year, now.month, now.day + 1, h, min);
+    }
+    cut((clock ?? hourOnly)!);
+  }
+  var what = original.replaceAll(RegExp(r'\s+'), ' ').trim();
+  what = what.replaceFirst(RegExp(r'^(bana|beni)\s+', caseSensitive: false), '');
+  return AddReminderCommand(what.isEmpty ? 'Hatırlatma' : what, at);
+}
+
+/// Basit aritmetik; geçersiz ifade veya sıfıra bölmede null.
+double? evaluate(String source) {
+  final s = source
+      .replaceAll(RegExp(r'\s'), '')
+      .replaceAll(RegExp('[x×]'), '*')
+      .replaceAll('÷', '/')
+      .replaceAll(',', '.');
+  var i = 0;
+  var depth = 0;
+
+  bool eat(String c) {
+    if (i < s.length && s[i] == c) {
+      i++;
+      return true;
+    }
+    return false;
+  }
+
+  late double Function() expression;
+  double factor() {
+    if (++depth > 60) throw const FormatException();
+    try {
+      if (eat('-')) return -factor();
+      if (eat('+')) return factor();
+      if (eat('(')) {
+        final v = expression();
+        if (!eat(')')) throw const FormatException();
+        return v;
+      }
+      final m = RegExp(r'\d+(\.\d+)?').matchAsPrefix(s, i);
+      if (m == null) throw const FormatException();
+      i = m.end;
+      return double.parse(m[0]!);
+    } finally {
+      depth--;
+    }
+  }
+
+  double term() {
+    var v = factor();
+    while (true) {
+      if (eat('*')) {
+        v *= factor();
+      } else if (eat('/')) {
+        v /= factor();
+      } else {
+        return v;
+      }
+    }
+  }
+
+  expression = () {
+    var v = term();
+    while (true) {
+      if (eat('+')) {
+        v += term();
+      } else if (eat('-')) {
+        v -= term();
+      } else {
+        return v;
+      }
+    }
+  };
+
+  try {
+    final v = expression();
+    return i == s.length && v.isFinite ? v : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+String formatNumber(double v) {
+  if (v == v.roundToDouble() && v.abs() < 1e15) return v.round().toString();
+  return v
+      .toStringAsFixed(6)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '')
+      .replaceAll('.', ',');
+}

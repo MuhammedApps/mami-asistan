@@ -1,0 +1,328 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:mami_core/mami_core.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../app_state.dart';
+import '../services/capture.dart';
+import '../theme.dart';
+import '../widgets/background.dart';
+import '../widgets/orb.dart';
+
+/// Ana ekran: küre, durum, düğmeler ve sohbet.
+class ChatScreen extends StatelessWidget {
+  const ChatScreen({super.key, required this.compact});
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final messages = app.controller.current?.messages ?? const <ChatMessage>[];
+    return StarBackground(
+      child: LayoutBuilder(builder: (context, box) {
+        final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+        final tight = box.maxHeight < 420 || keyboardOpen;
+        final orb = Orb(
+            state: app.controller.state, level: app.settings.animation);
+        final showInput =
+            !compact || app.showInput || messages.isNotEmpty || app.pending != null;
+        return Column(children: [
+          if (app.controller.warning != null) const _Warning(),
+          if (messages.isEmpty) ...[
+            if (!tight) ...[
+              const SizedBox(height: 18),
+              Text(
+                  app.settings.userName.isEmpty
+                      ? 'Merhaba 👋'
+                      : 'Merhaba, ${app.settings.userName} 👋',
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              const Text('Size nasıl yardımcı olabilirim?'),
+              const SizedBox(height: 8),
+            ],
+            Expanded(child: orb),
+          ] else ...[
+            if (!tight) SizedBox(height: compact ? 130 : 180, child: orb),
+            Expanded(child: _Messages(messages)),
+          ],
+          const SizedBox(height: 6),
+          const _StatusPill(),
+          if (app.partial.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+              child: Text(app.partial,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: MamiColors.muted)),
+            ),
+          const SizedBox(height: 10),
+          const ControlButtons(),
+          const SizedBox(height: 10),
+          if (showInput) const InputBar(),
+          const SizedBox(height: 10),
+        ]);
+      }),
+    );
+  }
+}
+
+class _Warning extends StatelessWidget {
+  const _Warning();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return Material(
+      color: const Color(0xFF3A2710),
+      child: ListTile(
+        dense: true,
+        leading: const Icon(Icons.warning_amber, color: MamiColors.orange),
+        title: Text(app.controller.warning!),
+        trailing: IconButton(
+            tooltip: 'Kapat',
+            icon: const Icon(Icons.close),
+            onPressed: () {
+              app.controller.warning = null;
+              app.refresh();
+            }),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final state = app.controller.state;
+    return ValueListenableBuilder<bool>(
+      valueListenable: cameraActive,
+      builder: (context, camera, _) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        decoration: BoxDecoration(
+            color: MamiColors.card,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(
+                color: app.micActive || camera
+                    ? MamiColors.red
+                    : MamiColors.border)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (app.micActive || camera) ...[
+            Icon(camera ? Icons.videocam : Icons.mic,
+                size: 16, color: MamiColors.red),
+            const SizedBox(width: 6),
+          ],
+          Text(camera ? 'Kamera açık' : stateLabel(state)),
+          if (state == AssistantState.listening ||
+              state == AssistantState.speaking) ...[
+            const SizedBox(width: 10),
+            const SizedBox(height: 18, child: Waveform()),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+class ControlButtons extends StatelessWidget {
+  const ControlButtons({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final busy = app.controller.state != AssistantState.idle;
+    Widget round(IconData icon, String label, VoidCallback? onTap,
+        {bool big = false, bool active = false, Color? color}) {
+      final size = big ? 66.0 : 50.0;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Tooltip(
+          message: label,
+          child: Material(
+            color: big
+                ? (active ? const Color(0xFF8A1F2B) : const Color(0xFF0E5C8C))
+                : MamiColors.card,
+            shape: CircleBorder(
+                side: BorderSide(
+                    color: big ? MamiColors.cyan : MamiColors.border,
+                    width: big ? 2 : 1)),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Icon(icon,
+                      size: big ? 32 : 23,
+                      color: onTap == null
+                          ? MamiColors.muted.withValues(alpha: 0.4)
+                          : color ?? MamiColors.text,
+                      semanticLabel: label)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        round(Icons.keyboard, 'Klavye', app.openKeyboard),
+        round(app.micActive ? Icons.mic : Icons.mic_none,
+            app.micActive ? 'Kaydı bitir' : 'Mikrofon', app.toggleMic,
+            big: true, active: app.micActive),
+        round(Icons.stop_rounded, 'Durdur', busy ? app.stopAll : null,
+            color: MamiColors.red),
+        round(Icons.photo_camera_outlined, 'Kamera', app.takePhoto),
+        round(Icons.attach_file, 'Dosya ekle', app.attachFile),
+      ]),
+    );
+  }
+}
+
+class InputBar extends StatefulWidget {
+  const InputBar({super.key});
+
+  @override
+  State<InputBar> createState() => _InputBarState();
+}
+
+class _InputBarState extends State<InputBar> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final app = AppScope.of(context);
+    final value = _text.text;
+    _text.clear();
+    app.send(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (app.pending != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InputChip(
+                avatar: app.pending!.mime.startsWith('image/')
+                    ? CircleAvatar(
+                        backgroundImage: FileImage(File(app.pending!.path)))
+                    : const Icon(Icons.description, size: 18),
+                label: Text(app.pending!.name, overflow: TextOverflow.ellipsis),
+                onDeleted: () {
+                  app.pending = null;
+                  app.refresh();
+                },
+              ),
+            ),
+          TextField(
+            controller: _text,
+            focusNode: app.inputFocus,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => _send(),
+            minLines: 1,
+            maxLines: 4,
+            keyboardType: TextInputType.text,
+            decoration: InputDecoration(
+              hintText: 'Bir mesaj yazın veya konuşun…',
+              suffixIcon: IconButton(
+                  tooltip: 'Gönder',
+                  onPressed: _send,
+                  icon: const Icon(Icons.send, color: MamiColors.cyan)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Messages extends StatelessWidget {
+  const _Messages(this.messages);
+  final List<ChatMessage> messages;
+
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+        reverse: true,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        itemCount: messages.length,
+        itemBuilder: (_, i) => MessageBubble(messages[messages.length - 1 - i]),
+      );
+}
+
+class MessageBubble extends StatelessWidget {
+  const MessageBubble(this.message, {super.key});
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final mine = message.role == Role.user;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: mine ? const Color(0xFF12336B) : MamiColors.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+                color: message.isError ? MamiColors.orange : MamiColors.border),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (message.attachment != null)
+              Text('📎 ${message.attachment!.name}',
+                  style: const TextStyle(color: MamiColors.cyan, fontSize: 12)),
+            SelectableText(message.text),
+            for (final s in message.sources)
+              InkWell(
+                onTap: () => launchUrl(Uri.parse(s.url),
+                    mode: LaunchMode.externalApplication),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('🔗 ${s.title}',
+                      style: const TextStyle(
+                          color: MamiColors.cyan, fontSize: 12)),
+                ),
+              ),
+            if (!mine && !message.isError)
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Kopyala',
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 16,
+                  icon: const Icon(Icons.copy),
+                  onPressed: () async {
+                    await copyToClipboard(message.text);
+                    app.toast('Panoya kopyalandı.');
+                  },
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> copyToClipboard(String text) =>
+    Clipboard.setData(ClipboardData(text: text));
