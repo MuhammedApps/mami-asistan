@@ -43,6 +43,12 @@ android {
         }
     }
 
+    // Android lint, image_picker_android üzerinde kendi hatasıyla çöküyor
+    // (NoSuchMethodError, JavaDocParser). Sürüm derlemesinde atlanır.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // Kişisel kurulum için debug anahtarıyla imzalanır. Mağaza için
