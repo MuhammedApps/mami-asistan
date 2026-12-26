@@ -1,23 +1,23 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (26 Aralık 2026)
+## Doğrulama (26 Aralık 2026, GitHub Actions)
 
 | Kontrol | Sonuç |
 |---|---|
-| Çekirdek testleri (`packages/mami_core`, 30 test) | **Çalıştırıldı, 30/30 geçti** (Dart 3.14.5) |
-| Flutter uygulaması ve testlerinin statik analizi | **Hata yok** (yalnızca `material.dart` kullanımdan kaldırma bilgileri) |
-| Flutter arayüz testleri (`test/`) | Yazıldı, **henüz çalıştırılmadı** |
-| APK derlemesi | **Yapılmadı** |
-| Linux / Arch paketi derlemesi | **Yapılmadı** |
-| Gerçek cihazda deneme, görsel kontrol | **Yapılmadı** |
+| Çekirdek testleri (30) | **Geçti** |
+| Arayüz testleri (9; 4 ekran genişliğinde taşma dahil) | **Geçti** |
+| Statik analiz | Geçti (yalnızca bilgi notları) |
+| APK derlemesi | **Derlendi** |
+| Linux ve Arch paketi derlemesi | **Derlendi** |
+| Gerçek telefonda / bilgisayarda deneme | **Yapılmadı** |
+| Arayüzün gözle kontrolü | **Yapılmadı** |
 | Gerçek Gemini, Vikipedi, DuckDuckGo istekleri | **Yapılmadı** (testlerde sahte sunucu) |
 
-Neden: geliştirme ortamı Flutter motoru, Android SDK, Maven ve Gemini
-sunucularına erişemiyordu. Analiz, GitHub'daki paket kaynaklarıyla yapıldı;
-yayımlanmış sürümlerle küçük farklar ilk derlemede ortaya çıkabilir.
+APK derlemesinde Android lint, `image_picker_android` üzerinde kendi hatasıyla
+çöktüğü için sürüm derlemesinde lint denetimi kapalıdır.
 
-"Testli" = çekirdek testiyle kanıtlı. "Denenmedi" = kod yazılı ve analizden
-geçti, ama cihazda hiç çalışmadı.
+"Testli" = çekirdek testiyle kanıtlı. "Denenmedi" = kod derleniyor,
+ama cihazda hiç çalışmadı.
 
 | Özellik | Android | Linux | Durum |
 |---|---|---|---|

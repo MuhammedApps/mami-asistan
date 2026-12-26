@@ -17,7 +17,7 @@
    `mami-asistan-apk`, `mami-asistan-linux`, `mami-asistan-arch`,
    `ekran-goruntuleri`.
 
-Bir adım kırmızı olursa günlüğü paylaşın; henüz hiç çalıştırılmadı (bkz. DURUM.md).
+Bir adım kırmızı olursa günlüğü paylaşın.
 
 ## 2. Kendi bilgisayarınızda derleme
 
