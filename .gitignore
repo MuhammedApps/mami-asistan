@@ -20,3 +20,4 @@ test/failures/
 
 # Derlemede indirilen konuşma modeli
 android/app/src/main/assets/model-tr/
+android/app/src/main/assets/voice-tr/

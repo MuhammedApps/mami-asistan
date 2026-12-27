@@ -188,6 +188,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       block('SESLİ AYARLAR', [
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            title: const Text('MAMI\'nin kendi dinleme motoru'),
+            subtitle: const Text(
+                'Çevrimdışı. Kapatırsanız telefonda Google, bilgisayarda Gemini '
+                'tanır (daha doğru, internet gerekir).'),
+            value: s.ownEngine,
+            onChanged: (v) => _change(app, (s) => s.ownEngine = v)),
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('MAMI\'nin kendi sesi (erkek)'),
+            subtitle: const Text('Kapalıyken cihazın sistem sesi kullanılır'),
+            value: s.ownVoice,
+            onChanged: (v) => _change(app, (s) => s.ownVoice = v)),
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             title: const Text('Yanıtları sesli oku'),
             value: s.speakReplies,
             onChanged: (v) => _change(app, (s) => s.speakReplies = v)),
@@ -198,7 +212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             max: 1.6,
             divisions: 10,
             onChanged: (v) => _change(app, (s) => s.speechRate = v)),
-        Text('Ses kalınlığı (düşük = erkek tonu): '
+        Text('Sistem sesi kalınlığı (düşük = erkek tonu): '
             '${s.speechPitch.toStringAsFixed(2)}'),
         Slider(
             value: s.speechPitch,
@@ -278,7 +292,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(p.$1),
                 value: p.$2,
-                onChanged: (v) => _change(app, (s) => p.$3(s, v))),
+                onChanged: (v) {
+                  _change(app, (s) => p.$3(s, v));
+                  app.applyWake();
+                }),
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Telefon işlemlerini onaysız yap'),

@@ -43,6 +43,15 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Dinleme ve ses kitaplıklarının ortak dosyası.
+            pickFirsts += "**/libc++_shared.so"
+            // Android 15 telefonlar 64 bit ARM'dır; diğerleri APK'yı şişirir.
+            excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+        }
+    }
+
     // Android lint, image_picker_android üzerinde kendi hatasıyla çöküyor
     // (NoSuchMethodError, JavaDocParser). Sürüm derlemesinde atlanır.
     lint {

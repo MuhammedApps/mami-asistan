@@ -81,6 +81,10 @@ class LinkScreen extends StatelessWidget {
                 child: const Text('Eşleşmeyi iptal et')),
           ]),
           ..._send(context, app, link),
+          OutlinedButton.icon(
+              onPressed: () => app.toast(link.requestPhoneCamera()),
+              icon: const Icon(Icons.videocam),
+              label: const Text('Telefon kamerasını canlı izle')),
         ],
         const SizedBox(height: 16),
         const SectionTitle('TELEFONDAN SESLİ KOMUTLARIM'),
@@ -154,6 +158,11 @@ class LinkScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           ..._send(context, app, link),
+          FilledButton.icon(
+              onPressed: app.streamCamera,
+              icon: const Icon(Icons.videocam),
+              label: const Text('Kameramı bilgisayara canlı aktar')),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
               onPressed: () async {
                 final url = await textDialog(

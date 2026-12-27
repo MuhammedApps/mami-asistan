@@ -38,6 +38,34 @@ class WakeService : Service(), RecognitionListener {
         fun modelAvailable(service: android.content.Context): Boolean =
             !service.assets.list(MODEL).isNullOrEmpty()
 
+        /**
+         * Kitaplıklar dosya yolu ister; paketteki klasör uygulama alanına
+         * bir kez kopyalanır. Klasör pakette yoksa hata verir.
+         */
+        @Synchronized
+        fun unpack(context: android.content.Context, name: String): File {
+            val target = File(context.filesDir, name)
+            val stamp = File(context.filesDir, "$name.surum")
+            val version = context.packageManager
+                .getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
+            if (stamp.exists() && stamp.readText() == version) return target
+            target.deleteRecursively()
+            check(!context.assets.list(name).isNullOrEmpty()) { "bu derlemede $name yok" }
+            copyAsset(context, name, target)
+            stamp.writeText(version)
+            return target
+        }
+
+        private fun copyAsset(context: android.content.Context, path: String, target: File) {
+            val children = context.assets.list(path).orEmpty()
+            if (children.isEmpty()) {
+                context.assets.open(path).use { input -> target.outputStream().use { input.copyTo(it) } }
+            } else {
+                target.mkdirs()
+                for (child in children) copyAsset(context, "$path/$child", File(target, child))
+            }
+        }
+
         private const val MODEL = "model-tr"
         private const val CHANNEL = "mami_wake"
     }
@@ -68,7 +96,7 @@ class WakeService : Service(), RecognitionListener {
         loading = true
         Thread {
             try {
-                val loaded = Model(unpackModel().absolutePath)
+                val loaded = Model(unpack(this, MODEL).absolutePath)
                 main.post {
                     loading = false
                     if (destroyed) {
@@ -105,29 +133,6 @@ class WakeService : Service(), RecognitionListener {
         speech = null
     }
 
-    /** Vosk dosya yolu ister; model ilk açılışta uygulama klasörüne kopyalanır. */
-    private fun unpackModel(): File {
-        val target = File(filesDir, MODEL)
-        val stamp = File(filesDir, "$MODEL.surum")
-        val version = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
-        if (stamp.exists() && stamp.readText() == version) return target
-        target.deleteRecursively()
-        check(modelAvailable(this)) { "bu derlemede Türkçe model yok" }
-        copyAsset(MODEL, target)
-        stamp.writeText(version)
-        return target
-    }
-
-    private fun copyAsset(path: String, target: File) {
-        val children = assets.list(path).orEmpty()
-        if (children.isEmpty()) {
-            assets.open(path).use { input -> target.outputStream().use { input.copyTo(it) } }
-        } else {
-            target.mkdirs()
-            for (child in children) copyAsset("$path/$child", File(target, child))
-        }
-    }
-
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Sesli uyandırma", NotificationManager.IMPORTANCE_LOW),
@@ -153,7 +158,10 @@ class WakeService : Service(), RecognitionListener {
         if (text.isNotBlank()) report("text", text)
     }
 
-    override fun onPartialResult(hypothesis: String) {}
+    override fun onPartialResult(hypothesis: String) {
+        val text = JSONObject(hypothesis).optString("partial")
+        if (text.isNotBlank()) report("partial", text)
+    }
 
     override fun onFinalResult(hypothesis: String) {}
 

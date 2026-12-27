@@ -41,6 +41,10 @@ class Settings {
   /// Ekran analizi hedefi: '' her seferinde sor, 'all', 'region' veya ekran adı.
   String screenTarget = '';
 
+  /// MAMI'nin kendi dinleme motoru ve sesi (kapalıysa sistemin/Gemini'nin).
+  bool ownEngine = true;
+  bool ownVoice = true;
+
   Future<void> load() async {
     final f = file;
     if (f == null || !await f.exists()) return;
@@ -65,6 +69,8 @@ class Settings {
       allowScreen = j['allowScreen'] as bool? ?? true;
       allowRemote = j['allowRemote'] as bool? ?? true;
       screenTarget = j['screenTarget'] as String? ?? '';
+      ownEngine = j['ownEngine'] as bool? ?? true;
+      ownVoice = j['ownVoice'] as bool? ?? true;
     } catch (_) {}
   }
 
@@ -88,6 +94,8 @@ class Settings {
       'allowScreen': allowScreen,
       'allowRemote': allowRemote,
       'screenTarget': screenTarget,
+      'ownEngine': ownEngine,
+      'ownVoice': ownVoice,
     }));
   }
 }

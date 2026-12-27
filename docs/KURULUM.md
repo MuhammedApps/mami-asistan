@@ -27,9 +27,8 @@ Flutter 3.50.4 gerekir (https://docs.flutter.dev/install).
 flutter pub get
 (cd packages/mami_core && dart pub get && dart test)
 flutter test
-# "Hey MAMI" için model (yoksa APK derlenir ama uyandırma çalışmaz):
-# https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip dosyasını açıp
-# klasörü android/app/src/main/assets/model-tr adıyla koyun.
+# Dinleme modeli ve MAMI sesi (yoksa uygulama sistem sesine döner, dinleme çalışmaz):
+tools/fetch_models.sh android/app/src/main/assets
 flutter build apk --release      # Android SDK ve JDK 17 gerekir
 flutter build linux --release
 ```
@@ -60,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.2.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -120,6 +119,13 @@ diğerine de geçer. Sonradan değiştirmek veya silmek de ikisine yansır.
 
 Uyandırma sözcüğü algılanmazsa Ayarlar > Uyandırma sözcüğü alanına
 `asistan` veya `bilgisayar` yazın.
+
+## Telefon kamerasını bilgisayarda izleme
+
+- Telefonda: Cihaz Eşleştirme > **Kameramı bilgisayara canlı aktar**.
+- Bilgisayardan istemek için: **Telefon kamerasını canlı izle**, sonra telefonda
+  **Aktar** (telefonda MAMI ekranda açık olmalı).
+- Yayın ekranı kapanınca veya uygulama arka plana geçince durur.
 
 ## 6. Örnek komutlar (internetsiz çalışır)
 

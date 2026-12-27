@@ -1,78 +1,139 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:mami_core/mami_core.dart';
 
-/// Android'deki çevrimdışı dinleme servisini yönetir ve uyandırma
-/// sözcüğünü süzer. Sözcük söylenmedikçe hiçbir metin işlenmez.
+import 'engine.dart';
+
+/// Kendi dinleme motorunu yönetir: uyandırma sözcüğünü süzer ve mikrofon
+/// düğmesiyle yapılan yazdırmayı alır. Sözcük söylenmedikçe metin işlenmez.
 class WakeListener {
-  static const _channel = MethodChannel('mami/wake');
-  static const _events = EventChannel('mami/wake/events');
+  WakeListener(this.engine);
+  final SpeechEngine engine;
 
   final detector = WakeDetector();
-  StreamSubscription<Object?>? _subscription;
+  StreamSubscription<SpeechEvent>? _subscription;
   bool _paused = false;
+
+  /// Uyandırma açık mı (yazdırma bittiğinde motor kapatılsın mı)?
+  bool _wanted = false;
   bool running = false;
   String? error;
+
+  Completer<String>? _dictation;
+  Timer? _timeout;
+  String _partial = '';
+  void Function(String)? _onPartial;
 
   void Function(String command) onWake = (_) {};
   void Function() onChange = () {};
 
-  Future<bool> available() async {
+  Future<bool> available() => engine.available();
+
+  Future<bool> _run() async {
+    error = null;
+    _subscription ??= engine.events.listen(_event);
     try {
-      return await _channel.invokeMethod<bool>('available') ?? false;
-    } catch (_) {
+      if (!await engine.available()) {
+        error = 'Bu derlemede Türkçe dinleme modeli yok.';
+        return false;
+      }
+      await engine.start();
+      return true;
+    } catch (e) {
+      error = '$e';
       return false;
+    }
+  }
+
+  void _event(SpeechEvent e) {
+    switch (e.type) {
+      case 'partial':
+        if (_dictation != null) {
+          _partial = e.value;
+          _onPartial?.call(e.value);
+          _arm(const Duration(seconds: 6));
+        }
+      case 'text':
+        if (_dictation != null) {
+          _finish(e.value);
+        } else if (!_paused && _wanted) {
+          final result = detector.feed(e.value);
+          if (result != null) onWake(result.command);
+        }
+      case 'state':
+        running = e.value == 'listening';
+        onChange();
+      case 'error':
+        error = e.value;
+        running = false;
+        if (_dictation != null) _finish(_partial);
+        onChange();
     }
   }
 
   Future<void> start(String word) async {
     detector.word = word;
-    error = null;
-    _subscription ??= _events.receiveBroadcastStream().listen((event) {
-      final e = (event as Map).cast<String, Object?>();
-      final value = '${e['value']}';
-      switch (e['type']) {
-        case 'text':
-          if (_paused) return;
-          final result = detector.feed(value);
-          if (result != null) onWake(result.command);
-        case 'state':
-          running = value == 'listening';
-          onChange();
-        case 'error':
-          error = value;
-          running = false;
-          onChange();
-      }
-    });
-    try {
-      if (!await available()) {
-        error = 'Bu derlemede Türkçe dinleme modeli yok.';
-      } else {
-        await _channel.invokeMethod<void>('start');
-      }
-    } on PlatformException catch (e) {
-      error = e.message;
-    }
+    _wanted = true;
+    await _run();
     onChange();
   }
 
   Future<void> stop() async {
-    try {
-      await _channel.invokeMethod<void>('stop');
-    } catch (_) {}
-    running = false;
+    _wanted = false;
     detector.reset();
+    if (_dictation == null) await _shutdown();
     onChange();
   }
 
-  /// Uygulama mikrofonu kullanırken veya konuşurken dinleme durur.
+  Future<void> _shutdown() async {
+    try {
+      await engine.stop();
+    } catch (_) {}
+    running = false;
+  }
+
+  /// Uygulama konuşurken (veya başka tanıyıcı mikrofonu kullanırken) durur.
   Future<void> pause(bool value) async {
     if (_paused == value) return;
     _paused = value;
     try {
-      await _channel.invokeMethod<void>('pause', value);
+      await engine.pause(value);
     } catch (_) {}
   }
+
+  void _arm(Duration d) {
+    _timeout?.cancel();
+    _timeout = Timer(d, () => _finish(_partial));
+  }
+
+  void _finish(String text) {
+    final done = _dictation;
+    if (done == null) return;
+    _dictation = null;
+    _timeout?.cancel();
+    _onPartial = null;
+    if (!done.isCompleted) done.complete(text);
+    detector.reset();
+    if (!_wanted) unawaited(_shutdown());
+  }
+
+  /// Bir cümle dinler ve metnini döndürür.
+  Future<String> dictate({void Function(String)? onPartial}) async {
+    _finish('');
+    final done = _dictation = Completer<String>();
+    _partial = '';
+    _onPartial = onPartial;
+    await pause(false);
+    if (!await _run()) {
+      final message = error ?? 'Dinleme başlatılamadı.';
+      _finish('');
+      throw StateError(message);
+    }
+    // İlk açılışta model yüklenmesi birkaç saniye sürebilir.
+    if (_dictation == done) _arm(const Duration(seconds: 20));
+    return done.future;
+  }
+
+  void finishDictation() => _finish(_partial);
+  void cancelDictation() => _finish('');
 }

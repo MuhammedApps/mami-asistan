@@ -36,6 +36,60 @@ class LinkService extends ChangeNotifier {
   /// Bilgisayardan sesli komut yanıtı geldiğinde (telefon).
   void Function(String reply) onReply = (_) {};
 
+  /// Bilgisayarda: telefonun canlı kamera karesi (yayın yoksa null).
+  final remoteFrame = ValueNotifier<Uint8List?>(null);
+  bool _rejectFrames = false;
+  Timer? _frameTimeout;
+
+  /// Bilgisayarda yayın başladığında görüntü penceresi açılır.
+  void Function() onRemoteCamera = () {};
+
+  /// Telefonda bilgisayar kamerayı istediğinde.
+  void Function() onCameraRequest = () {};
+
+  LinkClient? _frameClient;
+
+  bool _onFrame(Uint8List jpeg) {
+    _frameTimeout?.cancel();
+    if (jpeg.isEmpty) {
+      _rejectFrames = false;
+      remoteFrame.value = null;
+      return false;
+    }
+    if (_rejectFrames || !settings.allowCamera) return false;
+    final first = remoteFrame.value == null;
+    remoteFrame.value = jpeg;
+    _frameTimeout =
+        Timer(const Duration(seconds: 5), () => remoteFrame.value = null);
+    if (first) onRemoteCamera();
+    return true;
+  }
+
+  /// Görüntü penceresi kapatıldı: yayın sürüyorsa telefona durması söylenir.
+  void closeRemoteCamera() {
+    _rejectFrames = remoteFrame.value != null;
+    remoteFrame.value = null;
+  }
+
+  /// Telefondan bir kare yollar. true: sürdür, false: dur, null: ulaşılamadı.
+  Future<bool?> sendFrame(Uint8List jpeg) async {
+    final client = _frameClient;
+    if (client == null) return false;
+    try {
+      final reply = await client.call({'frame': base64Encode(jpeg)});
+      return reply['stop'] != true;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String requestPhoneCamera() {
+    if (_host == null) return 'Önce eşleştirmeyi açın.';
+    _rejectFrames = false;
+    _host!.outbox.add({'type': 'camera'});
+    return 'Telefona istek gönderildi. Telefonda MAMI açık olmalı.';
+  }
+
   /// Telefonda: bilgisayarda tanımlı komut cümleleri.
   List<String> get pcCommands => _guest?.pcCommands ?? const [];
 
@@ -79,6 +133,7 @@ class LinkService extends ChangeNotifier {
       }
       final host = LinkHost(controller.stores,
           keys: keys,
+          onFrame: _onFrame,
           onItem: (i) => unawaited(_receive(i)),
           onSynced: () async => controller.onChange());
       final server = LinkServer(key, (r) async {
@@ -134,13 +189,9 @@ class LinkService extends ChangeNotifier {
   Future<void> pair(String text) async {
     try {
       final info = PairingInfo.parse(text);
-      _guest = LinkGuest(
-          controller.stores,
-          LinkClient(info,
-              discover: (port) async =>
-                  scanSubnet(await localAddresses(), port)),
-          baseFile,
-          keys: keys);
+      final client = _frameClient = LinkClient(info,
+          discover: (port) async => scanSubnet(await localAddresses(), port));
+      _guest = LinkGuest(controller.stores, client, baseFile, keys: keys);
       await secret.write(text.trim());
       controller.remote = sendAction;
       controller.remoteVoice = (text) {
@@ -160,6 +211,7 @@ class LinkService extends ChangeNotifier {
   Future<void> unpair() async {
     _timer?.cancel();
     _guest = null;
+    _frameClient = null;
     controller.remote = null;
     controller.remoteVoice = null;
     connected = false;
@@ -270,6 +322,8 @@ class LinkService extends ChangeNotifier {
               .performAction(DeviceAction(type, '${item['value']}'),
                   confirmed: settings.remoteNoConfirm)
               .then(onMessage));
+        case 'camera':
+          if (!isHost) onCameraRequest();
         case 'voice':
           if (isHost) unawaited(_voiceCommand('${item['value']}'));
         case 'reply':
@@ -325,6 +379,7 @@ class LinkService extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    _frameTimeout?.cancel();
     unawaited(_server?.stop());
     super.dispose();
   }

@@ -145,3 +145,19 @@ String? stripPcPrefix(String text) {
 /// komutlara uyanlar.
 String? routeToPc(String text, Iterable<String> pcPhrases) =>
     stripPcPrefix(text) ?? matchPhrase(text, pcPhrases);
+
+/// Seslendirme için metni cümlelere böler; ilk cümle hemen okunabilsin diye.
+List<String> splitSentences(String text, {int limit = 220}) {
+  final out = <String>[];
+  for (var part in text.split(RegExp(r'(?<=[.!?…:;])\s+|\n+'))) {
+    part = part.trim();
+    while (part.length > limit) {
+      var cut = part.lastIndexOf(' ', limit);
+      if (cut <= 0) cut = limit;
+      out.add(part.substring(0, cut).trim());
+      part = part.substring(cut).trim();
+    }
+    if (part.isNotEmpty) out.add(part);
+  }
+  return out;
+}

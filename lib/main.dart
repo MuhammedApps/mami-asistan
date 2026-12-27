@@ -10,8 +10,10 @@ import 'app_state.dart';
 import 'screens/shell.dart';
 import 'services/capture.dart';
 import 'services/device.dart';
+import 'services/engine.dart';
 import 'services/link.dart';
 import 'services/notifications.dart';
+import 'services/own_voice.dart';
 import 'services/permissions.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
@@ -45,15 +47,21 @@ Future<AppState> createState(Directory dir) async {
   final android = Platform.isAndroid;
   double rate() => settings.speechRate;
   double pitch() => settings.speechPitch;
+  final wake = WakeListener(
+      android ? AndroidSpeechEngine() : LinuxSpeechEngine());
+  final speaker = OwnSpeaker(
+      () => settings.ownVoice,
+      rate,
+      android
+          ? AndroidSpeaker(rate, pitch, () => settings.voiceName)
+          : LinuxSpeaker(rate, pitch));
   final controller = AssistantController(
     stores: stores,
     gemini: GeminiClient(),
     research: ResearchService(),
     apiKey: keys.read,
     model: () => settings.model,
-    speaker: android
-        ? AndroidSpeaker(rate, pitch, () => settings.voiceName)
-        : LinuxSpeaker(rate, pitch),
+    speaker: speaker,
     fast: () => settings.fastReplies,
     device: android ? AndroidDevice() : LinuxDevice(),
     scheduler: android ? AndroidScheduler() : LinuxScheduler(),
@@ -65,7 +73,7 @@ Future<AppState> createState(Directory dir) async {
     settings: settings,
     keys: keys,
     captures: captures,
-    wake: android ? WakeListener() : null,
+    wake: wake,
     link: LinkService(
         controller: controller,
         keys: KeySync(keys.shared, keys.put),
@@ -73,8 +81,12 @@ Future<AppState> createState(Directory dir) async {
         captures: captures,
         secret: SecureKeyStore('link_secret'),
         baseFile: File('${dir.path}/eslesme_temel.json')),
-    voice:
-        android ? AndroidVoiceInput() : LinuxVoiceInput(controller.transcribe),
+    voice: SwitchingVoiceInput(
+        () => settings.ownEngine,
+        OwnVoiceInput(wake),
+        android
+            ? AndroidVoiceInput()
+            : LinuxVoiceInput(controller.transcribe)),
   );
 }
 
@@ -92,6 +104,7 @@ Future<void> askDesktopPermissions(AppState state) async {
   s.permissionsAsked = true;
   await s.save();
   state.refresh();
+  await state.applyWake();
 }
 
 class MamiApp extends StatefulWidget {

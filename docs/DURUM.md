@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (27 Aralık 2026, sürüm 1.1.0)
+## Doğrulama (27 Aralık 2026, sürüm 1.2.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -27,12 +27,13 @@ ama cihazda hiç çalışmadı.
 | Çevrimdışı komutlar, hesap | ✔ | ✔ | Testli |
 | Kota / anahtar uyarıları | ✔ | ✔ | Testli (sahte sunucu) |
 | Anahtarın güvenli saklanması | Keystore | libsecret | Denenmedi |
-| Sesli giriş | Sistem tanıyıcı | arecord + Gemini | Denenmedi |
-| Türkçe sesli yanıt | Sistem TTS | espeak-ng | Denenmedi |
+| Sesli giriş | Kendi motoru (Vosk) veya Google | Kendi motoru (Vosk) veya Gemini | Cihazda denenmedi |
+| Türkçe sesli yanıt | Kendi sesi (Piper) | Kendi sesi (Piper) | Ses üretimi derlemede sınanır; cihazda dinlenmedi |
 | Araştırma | ✔ | ✔ | Mantık testli (sahte sunucu) |
 | PDF / DOCX / metin analizi | ✔ | ✔ | DOCX çıkarımı testli; PDF denenmedi |
 | Canlı kamera | Uygulama içi | ffmpeg | Kare ayırma testli, kamera denenmedi |
-| Uyandırma sözcüğü | Vosk, çevrimdışı | Yok | Sözcük süzme testli, mikrofon denenmedi |
+| Uyandırma sözcüğü | Vosk, çevrimdışı | Vosk, uygulama açıkken | Sözcük süzme testli, mikrofon denenmedi |
+| Telefon kamerasını bilgisayarda izleme | gönderir | gösterir | Kare aktarımı testli, kamera denenmedi |
 | Telefondan sesli komut | gönderir | yürütür | Eşleştirme ve özel komut testli |
 | Ortak API anahtarı | ✔ | ✔ | Testli |
 | İzin ekranı | Sistem izinleri | Uygulama içi anahtarlar | Denenmedi |
@@ -53,8 +54,7 @@ Bilgisayarın IP adresi değişirse telefon aynı ağda onu arayıp bulur. Conne
 
 - "İnternet araştırması" yalnızca Vikipedi ve DuckDuckGo anlık yanıtlarıdır;
   genel web araması değildir.
-- Linux'ta sesli giriş internet ve API anahtarı ister. Android tanıyıcısı da
-  cihaza göre internet kullanabilir.
+- Kendi motoru kapatılırsa sesli giriş internet isteyebilir.
 - İnternetsiz çalışanlar: komutlar, görevler, notlar, hafıza, hatırlatıcılar,
   geçmiş, yüklü sesle okuma. Serbest sohbet ve dosya analizi internet ister.
 - Küre dinlerken gerçek ses düzeyiyle hareket eder; konuşurken Android'de
@@ -64,15 +64,18 @@ Bilgisayarın IP adresi değişirse telefon aynı ağda onu arayıp bulur. Conne
   konmadı). Yalnızca koyu tema ve sistem sesleri vardır.
 - Yanıtlarda Markdown biçimlendirmesi çizilmez.
 - Sohbet ve dosyalar cihazda şifrelenmeden tutulur.
-- Uyandırma sözcüğü yalnızca Android'dedir; bilgisayarda yoktur.
+- Kendi dinleme motoru küçük bir çevrimdışı modeldir; serbest konuşmada Google
+  veya Gemini'den daha çok hata yapar (Ayarlar'dan değiştirilebilir).
+- Kendi sesi Piper "fahrettin" erkek sesidir (kaynak listelerde CC0 olarak
+  geçer; resmî model kartı doğrulanamadı). Konuşma hızı ayarlanır, tonu sabittir.
+- APK yalnızca 64 bit ARM telefonlar içindir.
+- Canlı yayın saniyede en çok 10 kare, ses yoktur.
 - Küçük Türkçe model her sözcüğü iyi tanımaz; yanlış veya kaçan algılama olabilir.
 - Telefonda uygulama açık veya arka planda olmalıdır. Son kullanılanlardan
   kapatılırsa ya da telefon yeniden başlarsa uygulamayı bir kez açın.
 - Arka planda dinlerken telefonda uygulama/adres açma işlemleri onay penceresi
   gösteremez; bilgisayara gönderilen komutlar çalışır.
 - Bilgisayarın yanıtı telefona birkaç saniye gecikmeyle gelir.
-- Canlı kamera o cihazın kendi kamerasını gösterir; telefon görüntüsü
-  bilgisayara canlı aktarılmaz.
 - Linux'ta yalnızca ilk kamera (`/dev/video0`) kullanılır.
 - Bazı üreticilerin pil tasarrufu ayarları Android bildirimini geciktirebilir.
 - Android ekran görüntüsünde canlı ekran yakalama yoktur.

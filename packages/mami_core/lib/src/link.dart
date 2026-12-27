@@ -171,6 +171,11 @@ class LinkServer {
         return;
       }
       _seen[nonce] = now;
+      // Canlı kamera kareleri eşitleme sırasını beklemez.
+      if (data.containsKey('frame')) {
+        response.add(await _seal(await handler(data), key, 'yanit:$nonce'));
+        return;
+      }
       // İstekler sırayla işlenir; eşitleme birbirine karışmaz.
       final done = Completer<Map<String, Object?>>();
       _queue = _queue.then((_) async {
@@ -343,9 +348,15 @@ Future<void> applySnapshot(Stores s, Snapshot snap) async {
 /// Bilgisayar tarafı: telefondan gelen isteği işler.
 class LinkHost {
   LinkHost(this.stores,
-      {required this.onItem, required this.onSynced, this.keys});
+      {required this.onItem,
+      required this.onSynced,
+      this.keys,
+      this.onFrame});
   final Stores stores;
   final KeySync? keys;
+
+  /// Telefon kamerasından bir kare; boşsa yayın bitti. false: yayını durdur.
+  final bool Function(Uint8List jpeg)? onFrame;
 
   /// Telefondan gelen metin, dosya veya cihaz komutu.
   final void Function(Map<String, dynamic> item) onItem;
@@ -357,6 +368,11 @@ class LinkHost {
 
   Future<Map<String, Object?>> handle(Map<String, dynamic> request) async {
     lastSeen = DateTime.now();
+    final frame = request['frame'];
+    if (frame is String) {
+      final accepted = onFrame?.call(base64Decode(frame)) ?? false;
+      return {'stop': !accepted};
+    }
     final merged = merge3(snapshotFromJson(request['base']),
         snapshotFromJson(request['local']), snapshotOf(stores));
     await applySnapshot(stores, merged);

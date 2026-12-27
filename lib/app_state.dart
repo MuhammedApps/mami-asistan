@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
 import 'screens/camera.dart';
+import 'screens/stream.dart';
 import 'services/capture.dart';
 import 'services/link.dart';
 import 'services/notifications.dart';
@@ -13,6 +14,7 @@ import 'services/permissions.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
 import 'services/wake.dart';
+import 'widgets/dialogs.dart';
 
 enum Section {
   chat('Sohbet', Icons.chat_bubble_outline),
@@ -51,15 +53,22 @@ class AppState extends ChangeNotifier {
     link?.addListener(_changed);
     link?.onMessage = toast;
     link?.onReply = _pcReply;
+    link?.onRemoteCamera = _showRemoteCamera;
+    link?.onCameraRequest = _cameraRequested;
     wake?.onWake = _woke;
     wake?.onChange = notifyListeners;
   }
 
   final WakeListener? wake;
 
+  /// Uygulama konuşurken veya başka bir tanıyıcı mikrofonu kullanırken
+  /// kendi motoru durur.
+  bool get _enginePaused =>
+      (micActive && !settings.ownEngine) ||
+      controller.state == AssistantState.speaking;
+
   void _changed() {
-    // Uygulama konuşurken veya kendi mikrofonunu kullanırken uyandırma durur.
-    wake?.pause(micActive || controller.state == AssistantState.speaking);
+    wake?.pause(_enginePaused);
     refreshKeyIfChanged();
     notifyListeners();
   }
@@ -114,12 +123,51 @@ class AppState extends ChangeNotifier {
     await _say(reply);
   }
 
+  bool _viewing = false;
+
+  Future<void> _showRemoteCamera() async {
+    final navigator = navigatorKey.currentState;
+    if (_viewing || navigator == null) return;
+    _viewing = true;
+    await navigator.push(MaterialPageRoute<void>(
+        builder: (_) => RemoteCameraScreen(link!, captures,
+            onSaved: (_) => toast('Kare Dosyalar bölümüne kaydedildi.'))));
+    _viewing = false;
+    link!.closeRemoteCamera();
+  }
+
+  /// Telefon: yayın ekranını açar. Görüntü yalnızca kullanıcı onayıyla gider.
+  Future<void> streamCamera() async {
+    final navigator = navigatorKey.currentState;
+    if (_viewing || navigator == null || link?.paired != true) return;
+    _viewing = true;
+    await navigator
+        .push(MaterialPageRoute<void>(builder: (_) => StreamScreen(link!)));
+    _viewing = false;
+  }
+
+  Future<void> _cameraRequested() async {
+    final context = navigatorKey.currentContext;
+    if (context == null ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      toast('Bilgisayar kamerayı istedi; MAMI açıkken tekrar isteyin.');
+      return;
+    }
+    if (await confirmDialog(context, 'Kamera bilgisayara aktarılsın mı?',
+        'Eşleşen bilgisayar telefonun kamerasını canlı görmek istiyor.',
+        ok: 'Aktar')) {
+      await streamCamera();
+    }
+  }
+
   /// Ayara göre uyandırma dinlemesini başlatır veya durdurur.
   Future<void> applyWake() async {
     final w = wake;
     if (w == null) return;
-    if (settings.wakeEnabled &&
-        (await permissionStatus())['microphone'] == true) {
+    final allowed = Platform.isAndroid
+        ? (await permissionStatus())['microphone'] == true
+        : settings.permissionsAsked && settings.allowMic;
+    if (settings.wakeEnabled && allowed) {
       await w.start(settings.wakeWord);
     } else {
       await w.stop();
@@ -239,7 +287,7 @@ class AppState extends ChangeNotifier {
     section = Section.chat;
     micActive = true;
     partial = '';
-    await wake?.pause(true);
+    await wake?.pause(!settings.ownEngine);
     controller.setState(AssistantState.listening);
     var heard = '';
     try {
@@ -253,7 +301,7 @@ class AppState extends ChangeNotifier {
     final stopped = controller.state != AssistantState.listening;
     micActive = false;
     partial = '';
-    wake?.pause(controller.state == AssistantState.speaking);
+    wake?.pause(_enginePaused);
     if (!stopped) controller.setState(AssistantState.idle);
     notifyListeners();
     if (!stopped && heard.trim().isNotEmpty) await send(heard);

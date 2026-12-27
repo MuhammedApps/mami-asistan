@@ -23,6 +23,18 @@ jobs:
       - name: Çekirdek testleri
         working-directory: packages/mami_core
         run: dart pub get && dart test
+      - name: Ses ve dinleme motorunu gerçek modellerle dene
+        run: |
+          tools/fetch_models.sh "$RUNNER_TEMP/models"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q sherpa-onnx numpy vosk==0.3.45
+          "$RUNNER_TEMP/venv/bin/python" tools/smoke_voice.py \
+            "$RUNNER_TEMP/models/voice-tr" "$RUNNER_TEMP/deneme.wav"
+          export MAMI_VOSK_LIB=$("$RUNNER_TEMP/venv/bin/python" -c \
+            'import vosk, os; print(os.path.join(os.path.dirname(vosk.__file__), "libvosk.so"))')
+          export MAMI_VOSK_MODEL="$RUNNER_TEMP/models/model-tr"
+          export MAMI_TEST_WAV="$RUNNER_TEMP/deneme.wav"
+          cd packages/mami_core && dart pub get && dart test test/engine_test.dart
       - run: flutter analyze --no-fatal-infos
       - name: Arayüz testleri
         run: flutter test
@@ -55,14 +67,9 @@ jobs:
         run: |
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/imza.jks"
           echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/imza.jks" >> "$GITHUB_ENV"
-      - name: Türkçe uyandırma modelini indir
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/model.zip" \
-            https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip
-          unzip -q "$RUNNER_TEMP/model.zip" -d "$RUNNER_TEMP/model"
-          mkdir -p android/app/src/main/assets
-          mv "$RUNNER_TEMP"/model/vosk-model-small-tr-0.3 android/app/src/main/assets/model-tr
-      - run: flutter build apk --release
+      - name: Dinleme modeli ve MAMI sesi
+        run: tools/fetch_models.sh android/app/src/main/assets
+      - run: flutter build apk --release --target-platform android-arm64
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
       - uses: actions/upload-artifact@v4
@@ -90,6 +97,10 @@ jobs:
           out=mami-asistan-linux-x64
           mkdir "$out"
           cp -r build/linux/x64/release/bundle "$out/bundle"
+          tools/fetch_models.sh "$out/bundle/data/models"
+          pip download -q vosk==0.3.45 --no-deps --only-binary=:all: \
+            --platform manylinux2010_x86_64 -d "$RUNNER_TEMP/vosk"
+          unzip -q -j "$RUNNER_TEMP"/vosk/*.whl vosk/libvosk.so -d "$out/bundle/lib"
           cp packaging/linux/* docs/KURULUM.md "$out/"
           tar czf "$out.tar.gz" "$out"
       - uses: actions/upload-artifact@v4
