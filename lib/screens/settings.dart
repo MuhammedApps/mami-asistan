@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../services/settings.dart';
+import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
 import 'lists.dart';
@@ -22,6 +23,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _init = false;
   String? _status;
   List<String> _models = geminiSuggestedModels;
+  List<String> _voices = const [];
 
   @override
   void didChangeDependencies() {
@@ -30,6 +32,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _init = true;
     final app = AppScope.of(context);
     _name.text = app.settings.userName;
+    final speaker = app.controller.speaker;
+    if (speaker is AndroidSpeaker) {
+      speaker.turkishVoices().then((v) {
+        if (mounted) setState(() => _voices = v);
+      }, onError: (Object _) {});
+    }
     app.keys.read().then((k) {
       if (mounted) setState(() => _hasKey = k.isNotEmpty);
     });
@@ -139,7 +147,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
           onChanged: (m) => _change(app, (s) => s.model = m!),
         ),
-        const SizedBox(height: 8),
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Hızlı yanıt'),
+            subtitle: const Text('Model daha kısa düşünür'),
+            value: s.fastReplies,
+            onChanged: (v) => _change(app, (s) => s.fastReplies = v)),
         const Text(
             'Ücretsiz katman için faturalandırması KAPALI bir projede anahtar '
             'oluşturun. MAMI ücretli plana geçiş yapmaz. Google, ücretsiz '
@@ -160,6 +173,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
             max: 1.6,
             divisions: 10,
             onChanged: (v) => _change(app, (s) => s.speechRate = v)),
+        Text('Ses kalınlığı (düşük = erkek tonu): '
+            '${s.speechPitch.toStringAsFixed(2)}'),
+        Slider(
+            value: s.speechPitch,
+            min: 0.5,
+            max: 1.3,
+            divisions: 16,
+            onChanged: (v) => _change(app, (s) => s.speechPitch = v)),
+        if (_voices.isNotEmpty) ...[
+          DropdownButtonFormField<String>(
+            key: ValueKey(s.voiceName),
+            initialValue:
+                _voices.contains(s.voiceName) ? s.voiceName : '',
+            isExpanded: true,
+            decoration: const InputDecoration(
+                labelText: 'Telefondaki Türkçe sesler (deneyip seçin)'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Sistem sesi')),
+              for (final v in _voices)
+                DropdownMenuItem(value: v, child: Text(v))
+            ],
+            onChanged: (v) => _change(app, (s) => s.voiceName = v!),
+          ),
+          const SizedBox(height: 8),
+        ],
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton(

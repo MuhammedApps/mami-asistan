@@ -52,6 +52,19 @@ class CaptureService {
     return _attachment(await File(path).copy(await _target(name)));
   }
 
+  /// Eşleşmiş cihazdan gelen dosyayı kaydeder.
+  Future<Attachment> saveBytes(String name, List<int> bytes) async {
+    if (mimeForName(name) == null) {
+      throw CaptureException('Bu dosya türü desteklenmiyor: $name');
+    }
+    if (bytes.length > maxAttachmentBytes) {
+      throw CaptureException('Dosya 14 MB sınırını aşıyor.');
+    }
+    final path = await _target(name);
+    await File(path).writeAsBytes(bytes, flush: true);
+    return _attachment(File(path));
+  }
+
   Future<Attachment?> pickFile({List<String>? extensions}) async {
     final file = await openFile(acceptedTypeGroups: [
       XTypeGroup(

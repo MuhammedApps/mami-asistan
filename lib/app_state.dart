@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
 import 'services/capture.dart';
+import 'services/link.dart';
 import 'services/notifications.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
@@ -18,6 +19,7 @@ enum Section {
   research('Araştırma', Icons.search),
   pdf('PDF Okuyucu', Icons.picture_as_pdf_outlined),
   device('Cihaz Kontrolü', Icons.devices_other),
+  link('Cihaz Eşleştirme', Icons.qr_code_2),
   settings('Ayarlar', Icons.settings_outlined);
 
   const Section(this.label, this.icon);
@@ -33,8 +35,11 @@ class AppState extends ChangeNotifier {
     required this.keys,
     required this.captures,
     required this.voice,
+    this.link,
   }) {
     controller.onChange = notifyListeners;
+    link?.addListener(notifyListeners);
+    link?.onMessage = toast;
   }
 
   final AssistantController controller;
@@ -42,6 +47,7 @@ class AppState extends ChangeNotifier {
   final KeyStore keys;
   final CaptureService captures;
   final VoiceInput voice;
+  final LinkService? link;
 
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
   final navigatorKey = GlobalKey<NavigatorState>();
@@ -205,6 +211,7 @@ class AppState extends ChangeNotifier {
       t.cancel();
     }
     inputFocus.dispose();
+    link?.dispose();
     super.dispose();
   }
 }

@@ -26,6 +26,7 @@ class AssistantController {
     required this.scheduler,
     required this.confirm,
     DateTime Function()? clock,
+    this.fast,
   }) : now = clock ?? DateTime.now;
 
   final Stores stores;
@@ -40,6 +41,13 @@ class AssistantController {
   /// Her cihaz işleminden önce kullanıcıya sorulur.
   Future<bool> Function(DeviceAction) confirm;
   final DateTime Function() now;
+
+  /// true ise model kısa düşünür (daha hızlı yanıt).
+  final bool Function()? fast;
+  String? get _thinking => (fast?.call() ?? true) ? 'low' : null;
+
+  /// Eşleşmiş bilgisayarda işlem yaptırır (yalnızca telefonda dolu).
+  Future<String> Function(DeviceAction action)? remote;
 
   /// Durum veya veri değiştiğinde arayüzü uyarır.
   void Function() onChange = () {};
@@ -191,6 +199,10 @@ class AssistantController {
         return '$expression = ${formatNumber(result)}';
       case DeviceCommand(:final action):
         return performAction(action);
+      case RemoteCommand(:final action):
+        final send = remote;
+        if (send == null) return 'Eşleşmiş bir bilgisayar yok.';
+        return send(action);
     }
   }
 
@@ -427,6 +439,7 @@ class AssistantController {
           model: model(),
           contents: contents,
           system: systemPrompt(),
+          thinkingLevel: _thinking,
           tools: toolDeclarations())) {
         if (generation != _generation) return;
         modelParts.add(part);
@@ -484,6 +497,7 @@ class AssistantController {
     await for (final p in gemini.stream(
         apiKey: await apiKey(),
         model: model(),
+        thinkingLevel: _thinking,
         contents: [
           {'role': 'user', 'parts': parts}
         ])) {

@@ -66,11 +66,14 @@ class GeminiClient {
     required List<Map<String, dynamic>> contents,
     String? system,
     List<Map<String, dynamic>>? tools,
+    String? thinkingLevel,
   }) async* {
     if (apiKey.trim().isEmpty) {
       throw GeminiException(GeminiErrorKind.noKey,
           'Gemini API anahtarı girilmemiş. Ayarlar ekranından ekleyin.');
     }
+    // Hafif modellerin varsayılanı zaten en hızlısıdır.
+    final level = model.contains('lite') ? null : thinkingLevel;
     final epoch = _epoch;
     final client = _factory();
     _active.add(client);
@@ -88,6 +91,10 @@ class GeminiClient {
                 {'text': system}
               ]
             },
+          if (level != null)
+            'generationConfig': {
+              'thinkingConfig': {'thinkingLevel': level}
+            },
           if (tools != null && tools.isNotEmpty)
             'tools': [
               {'functionDeclarations': tools}
@@ -95,8 +102,20 @@ class GeminiClient {
         });
       final response = await client.send(request).timeout(timeout);
       if (response.statusCode != 200) {
-        throw errorFrom(
-            response.statusCode, await response.stream.bytesToString());
+        final body = await response.stream.bytesToString();
+        // Model bu ayarı tanımıyorsa ayarsız yeniden dene.
+        if (level != null &&
+            response.statusCode == 400 &&
+            body.toLowerCase().contains('thinking')) {
+          yield* stream(
+              apiKey: apiKey,
+              model: model,
+              contents: contents,
+              system: system,
+              tools: tools);
+          return;
+        }
+        throw errorFrom(response.statusCode, body);
       }
       var received = false;
       await for (final line in response.stream

@@ -111,4 +111,27 @@ void main() {
         client: MockClient((_) async => http.Response('', 500)));
     expect(r.search('x'), throwsA(isA<ResearchException>()));
   });
+
+  test('düşünme düzeyi gönderilir; desteklenmezse ayarsız denenir', () async {
+    final bodies = <String>[];
+    final c = GeminiClient(
+        clientFactory: () => MockClient((r) async {
+              bodies.add(r.body);
+              return bodies.length == 1
+                  ? http.Response('{"error":{"message":"thinking level"}}', 400)
+                  : http.Response(
+                      'data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}\n\n',
+                      200);
+            }));
+    final parts = await c
+        .stream(
+            apiKey: 'k',
+            model: 'gemini-3.8-flash',
+            contents: const [],
+            thinkingLevel: 'low')
+        .toList();
+    expect(parts.single['text'], 'ok');
+    expect(bodies[0], contains('thinkingLevel'));
+    expect(bodies[1], isNot(contains('thinkingLevel')));
+  });
 }

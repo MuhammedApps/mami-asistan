@@ -4,7 +4,7 @@
 
 | Kontrol | Sonuç |
 |---|---|
-| Çekirdek testleri (30) | **Geçti** |
+| Çekirdek testleri (37; şifreli eşleştirme bağlantısı dahil) | **Geçti** |
 | Arayüz testleri (9; 4 ekran genişliğinde taşma dahil) | **Geçti** |
 | Statik analiz | Geçti (yalnızca bilgi notları) |
 | APK derlemesi | **Derlendi** |
@@ -15,6 +15,9 @@
 
 APK derlemesinde Android lint, `image_picker_android` üzerinde kendi hatasıyla
 çöktüğü için sürüm derlemesinde lint denetimi kapalıdır.
+
+Ses: Android cihaz seslerinin cinsiyet bilgisi yoktur; erkek tonu ses
+perdesi düşürülerek elde edilir, Ayarlar'dan başka ses seçilebilir.
 
 "Testli" = çekirdek testiyle kanıtlı. "Denenmedi" = kod derleniyor,
 ama cihazda hiç çalışmadı.
@@ -34,6 +37,14 @@ ama cihazda hiç çalışmadı.
 | Ekran görüntüsü analizi | Galeriden seçilir | Araçla alınır | Denenmedi |
 | Hatırlatıcılar | Sistem bildirimi | Yalnızca uygulama açıkken | Mantık testli, bildirim denenmedi |
 | Cihaz işlemleri (onaylı) | uygulama, URL, ses, ayarlar, alarm, fener, pano | uygulama, URL, ses, ayarlar, pano | Onay akışı testli, işlemler denenmedi |
+
+## Cihaz eşleştirme (telefon ↔ Linux)
+
+QR kodla eşleşir. Görev, hatırlatıcı, not ve hafıza eşitlenir; metin ve dosya
+gönderilir; telefondan bilgisayarda onaylı işlem istenebilir. Bağlantı ve
+eşitleme mantığı tek bilgisayar üzerinde testli; **iki gerçek cihazla henüz
+denenmedi**. Yalnızca aynı yerel ağda ve iki uygulama da açıkken çalışır.
+Sohbet geçmişi ve API anahtarı eşitlenmez. Connect uygulamasıyla uyumlu değildir.
 
 ## Bilinen sınırlar
 

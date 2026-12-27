@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'app_state.dart';
 import 'screens/shell.dart';
 import 'services/capture.dart';
 import 'services/device.dart';
+import 'services/link.dart';
 import 'services/notifications.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
@@ -20,6 +22,7 @@ Future<void> main() async {
   final state = await createState(await getApplicationSupportDirectory());
   runApp(MamiApp(state));
   state.startBackgroundChecks();
+  unawaited(state.link?.restore());
 }
 
 Future<AppState> createState(Directory dir) async {
@@ -31,22 +34,33 @@ Future<AppState> createState(Directory dir) async {
   final keys = SecureKeyStore();
   final android = Platform.isAndroid;
   double rate() => settings.speechRate;
+  double pitch() => settings.speechPitch;
   final controller = AssistantController(
     stores: stores,
     gemini: GeminiClient(),
     research: ResearchService(),
     apiKey: keys.read,
     model: () => settings.model,
-    speaker: android ? AndroidSpeaker(rate) : LinuxSpeaker(rate),
+    speaker: android
+        ? AndroidSpeaker(rate, pitch, () => settings.voiceName)
+        : LinuxSpeaker(rate, pitch),
+    fast: () => settings.fastReplies,
     device: android ? AndroidDevice() : LinuxDevice(),
     scheduler: android ? AndroidScheduler() : LinuxScheduler(),
     confirm: (_) async => false,
   );
+  final captures = CaptureService(Directory('${dir.path}/dosyalar'));
   return AppState(
     controller: controller,
     settings: settings,
     keys: keys,
-    captures: CaptureService(Directory('${dir.path}/dosyalar')),
+    captures: captures,
+    link: LinkService(
+        controller: controller,
+        settings: settings,
+        captures: captures,
+        secret: SecureKeyStore('link_secret'),
+        baseFile: File('${dir.path}/eslesme_temel.json')),
     voice:
         android ? AndroidVoiceInput() : LinuxVoiceInput(controller.transcribe),
   );

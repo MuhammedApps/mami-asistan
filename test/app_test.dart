@@ -92,4 +92,12 @@ void main() {
     expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
     expect(rmsLevel(Uint8List(100)), 0);
   });
+
+  testWidgets('küreye dokunmak dinlemeyi başlatır', (tester) async {
+    await open(tester, const Size(390, 844));
+    await tester.tap(find.byKey(const Key('kure')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect((app.voice as dynamic).listens, 1);
+  });
 }

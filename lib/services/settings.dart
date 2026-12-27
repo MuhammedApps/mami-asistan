@@ -6,6 +6,9 @@ import 'package:mami_core/mami_core.dart';
 
 enum AnimationLevel { full, low, off }
 
+/// Kalın (erkek) ton. 1.0 motorun özgün sesidir.
+const defaultPitch = 0.75;
+
 class Settings {
   Settings(this.file);
   final File? file;
@@ -14,6 +17,11 @@ class Settings {
   String model = geminiDefaultModel;
   bool speakReplies = true;
   double speechRate = 1.0;
+  double speechPitch = defaultPitch;
+  /// Android ses adı; boşsa sistemin Türkçe sesi.
+  String voiceName = '';
+  bool fastReplies = true;
+  bool linkEnabled = false;
   AnimationLevel animation = AnimationLevel.full;
 
   Future<void> load() async {
@@ -25,6 +33,10 @@ class Settings {
       model = j['model'] as String? ?? geminiDefaultModel;
       speakReplies = j['speakReplies'] as bool? ?? true;
       speechRate = (j['speechRate'] as num? ?? 1).toDouble();
+      speechPitch = (j['speechPitch'] as num? ?? defaultPitch).toDouble();
+      voiceName = j['voiceName'] as String? ?? '';
+      fastReplies = j['fastReplies'] as bool? ?? true;
+      linkEnabled = j['linkEnabled'] as bool? ?? false;
       animation = AnimationLevel.values.asNameMap()[j['animation']] ??
           AnimationLevel.full;
     } catch (_) {}
@@ -37,6 +49,10 @@ class Settings {
       'speakReplies': speakReplies,
       'speechRate': speechRate,
       'animation': animation.name,
+      'speechPitch': speechPitch,
+      'voiceName': voiceName,
+      'fastReplies': fastReplies,
+      'linkEnabled': linkEnabled,
     }));
   }
 }
@@ -51,7 +67,8 @@ abstract interface class KeyStore {
 /// Android Keystore / Linux Secret Service (libsecret). Kasa yoksa anahtar
 /// diske düz metin YAZILMAZ; yalnızca bellekte tutulur.
 class SecureKeyStore implements KeyStore {
-  static const _name = 'gemini_api_key';
+  SecureKeyStore([this._name = 'gemini_api_key']);
+  final String _name;
   final _storage = const FlutterSecureStorage();
   String? _cache;
 

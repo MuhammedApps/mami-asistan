@@ -3,6 +3,7 @@ library;
 export 'src/controller.dart';
 export 'src/documents.dart';
 export 'src/gemini.dart';
+export 'src/link.dart';
 export 'src/models.dart';
 export 'src/offline.dart';
 export 'src/platform.dart';

@@ -91,6 +91,16 @@ sudo apt install libsecret-1-0 gnome-keyring alsa-utils espeak-ng ffmpeg libnoti
 Model listesi ve ücretsiz limitler Google tarafından değiştirilebilir. "Model
 bulunamadı" uyarısında Ayarlar'dan başka bir model seçin.
 
+## Telefon ve bilgisayarı eşleştirme
+
+1. İki cihazı aynı Wi-Fi'a bağlayın.
+2. Bilgisayarda: **Cihaz Eşleştirme > Eşleştirmeyi aç** (QR çıkar).
+3. Telefonda: menü > **Cihaz Eşleştirme > QR kodu tara**.
+4. Bağlanmazsa güvenlik duvarında 47821/TCP'ye izin verin:
+   `sudo ufw allow 47821/tcp`
+
+Sohbette: `bilgisayarda youtube.com aç`, `bilgisayarda sesi %30 yap`.
+
 ## 6. Örnek komutlar (internetsiz çalışır)
 
 `saat kaç` · `görev ekle: rapor yaz` · `görevlerim` · `not al: süt al` ·

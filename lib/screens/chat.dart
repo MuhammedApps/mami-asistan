@@ -24,8 +24,13 @@ class ChatScreen extends StatelessWidget {
       child: LayoutBuilder(builder: (context, box) {
         final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
         final tight = box.maxHeight < 420 || keyboardOpen;
-        final orb = Orb(
-            state: app.controller.state, level: app.settings.animation);
+        // Küreye dokunmak mikrofonu açar, tekrar dokunmak kaydı bitirir.
+        final orb = GestureDetector(
+            key: const Key('kure'),
+            behavior: HitTestBehavior.opaque,
+            onTap: app.toggleMic,
+            child: Orb(
+                state: app.controller.state, level: app.settings.animation));
         final showInput =
             !compact || app.showInput || messages.isNotEmpty || app.pending != null;
         return Column(children: [

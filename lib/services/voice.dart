@@ -206,8 +206,10 @@ Uint8List wavFromPcm(Uint8List pcm, int rate) {
 
 /// Android TTS motoru (çevrimdışı Türkçe ses yüklüyse internetsiz çalışır).
 class AndroidSpeaker implements Speaker {
-  AndroidSpeaker(this.rate);
+  AndroidSpeaker(this.rate, this.pitch, this.voice);
   final double Function() rate;
+  final double Function() pitch;
+  final String Function() voice;
   final _tts = FlutterTts();
   bool _ready = false;
 
@@ -227,12 +229,28 @@ class AndroidSpeaker implements Speaker {
     }
     // Android'de 0.5 normal hızdır.
     await _tts.setSpeechRate(0.5 * rate());
+    final name = voice();
+    if (name.isNotEmpty) {
+      await _tts.setVoice({'name': name, 'locale': 'tr-TR'});
+    } else {
+      await _tts.setLanguage('tr-TR');
+    }
+    await _tts.setPitch(pitch());
     try {
       // Motorun tek seferlik metin sınırı 4000 karakterdir.
       await _tts.speak(text.length > 3900 ? text.substring(0, 3900) : text);
     } finally {
       audioLevel.value = 0;
     }
+  }
+
+  /// Cihazda yüklü Türkçe seslerin adları.
+  Future<List<String>> turkishVoices() async {
+    final all = await _tts.getVoices as List? ?? const [];
+    return [
+      for (final v in all.cast<Map>())
+        if ('${v['locale']}'.toLowerCase().startsWith('tr')) '${v['name']}'
+    ]..sort();
   }
 
   @override
@@ -244,15 +262,19 @@ class AndroidSpeaker implements Speaker {
 
 /// Linux: espeak-ng (tamamen çevrimdışı).
 class LinuxSpeaker implements Speaker {
-  LinuxSpeaker(this.rate);
+  LinuxSpeaker(this.rate, this.pitch);
   final double Function() rate;
+  final double Function() pitch;
   Process? _process;
 
   @override
   Future<void> speak(String text) async {
     await stop();
     final process = await Process.start(
-        'espeak-ng', ['-v', 'tr', '-s', '${(165 * rate()).round()}', '--stdin']);
+        'espeak-ng', [
+      '-v', 'tr+m3', '-s', '${(165 * rate()).round()}', //
+      '-p', '${(50 * pitch()).round().clamp(0, 99)}', '--stdin'
+    ]);
     _process = process;
     unawaited(process.stdout.drain<void>());
     unawaited(process.stderr.drain<void>());

@@ -50,6 +50,12 @@ class DeviceCommand extends Command {
   final DeviceAction action;
 }
 
+/// "bilgisayarda youtube.com aç": eşleşmiş bilgisayara gönderilir.
+class RemoteCommand extends Command {
+  const RemoteCommand(this.action);
+  final DeviceAction action;
+}
+
 /// Tanınmazsa null döner (mesaj Gemini'ye gider).
 Command? parseCommand(String input, DateTime now) {
   final text = input.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -70,6 +76,13 @@ Command? parseCommand(String input, DateTime now) {
   if (RegExp(r'^(hatırlatıcılarım|hatırlatıcıları (göster|listele))$')
       .hasMatch(low)) {
     return const ListRemindersCommand();
+  }
+
+  final remote =
+      RegExp(r'^(bilgisayarda|bilgisayarımda|pc.de) ').firstMatch(low);
+  if (remote != null) {
+    final inner = parseCommand(text.substring(remote.end), now);
+    return inner is DeviceCommand ? RemoteCommand(inner.action) : null;
   }
 
   // Aynı uzunlukta olduğu için eşleşme konumları özgün metinde geçerlidir.
