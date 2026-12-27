@@ -18,6 +18,8 @@ void main() {
       expect(d.feed('mavi gökyüzü'), isNull);
       expect(d.feed('hey mani müziği aç')!.command, 'müziği aç');
       expect(d.feed('mami notlarımı oku')!.command, 'notlarımı oku');
+      expect(d.feed('hey hamit saat kaç')!.command, 'saat kaç');
+      expect(d.feed('hamit saat kaç'), isNull, reason: '"hey" olmadan sayılmaz');
     });
 
     test('sözcükten sonra bekleme süresi', () {

@@ -96,6 +96,14 @@ class WakeDetector {
         }
         if (match) return i + wake.length;
       }
+      // Küçük Türkçe modelin sözlüğünde "mami" yok; başka bir kelime olarak
+      // duyar (denemede "hamit"). Bunlar yalnızca "hey" ile birlikte sayılır.
+      if (normalizeSpeech(word) == defaultWakeWord &&
+          i + 1 < tokens.length &&
+          near(tokens[i], 'hey') &&
+          const {'hamit', 'hami'}.contains(tokens[i + 1])) {
+        return i + 2;
+      }
       // Varsayılan sözcükte "mami" tek başına da yeterlidir (tam eşleşme).
       if (normalizeSpeech(word) == defaultWakeWord && tokens[i] == 'mami') {
         return i + 1;
