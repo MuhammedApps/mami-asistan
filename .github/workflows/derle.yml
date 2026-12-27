@@ -27,7 +27,7 @@ jobs:
         run: |
           tools/fetch_models.sh "$RUNNER_TEMP/models"
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -q sherpa-onnx numpy vosk==0.3.45
+          "$RUNNER_TEMP/venv/bin/pip" install -q "sherpa-onnx>=1.13,<2" numpy vosk==0.3.45
           "$RUNNER_TEMP/venv/bin/python" tools/smoke_voice.py \
             "$RUNNER_TEMP/models/voice-tr" "$RUNNER_TEMP/deneme.wav"
           export MAMI_VOSK_LIB=$("$RUNNER_TEMP/venv/bin/python" -c \
