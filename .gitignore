@@ -17,3 +17,6 @@ test/failures/
 *.env
 *.jks
 *.keystore
+
+# Derlemede indirilen konuşma modeli
+android/app/src/main/assets/model-tr/

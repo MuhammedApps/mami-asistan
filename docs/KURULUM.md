@@ -27,6 +27,9 @@ Flutter 3.50.4 gerekir (https://docs.flutter.dev/install).
 flutter pub get
 (cd packages/mami_core && dart pub get && dart test)
 flutter test
+# "Hey MAMI" için model (yoksa APK derlenir ama uyandırma çalışmaz):
+# https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip dosyasını açıp
+# klasörü android/app/src/main/assets/model-tr adıyla koyun.
 flutter build apk --release      # Android SDK ve JDK 17 gerekir
 flutter build linux --release
 ```
@@ -57,9 +60,10 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.1.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify
-# Ekran görüntüsü: ortamınıza göre grim, spectacle, gnome-screenshot, maim veya scrot
+# Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
+# Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
 ```
 
 ### Mint ve diğerleri
@@ -99,7 +103,23 @@ bulunamadı" uyarısında Ayarlar'dan başka bir model seçin.
 4. Bağlanmazsa güvenlik duvarında 47821/TCP'ye izin verin:
    `sudo ufw allow 47821/tcp`
 
-Sohbette: `bilgisayarda youtube.com aç`, `bilgisayarda sesi %30 yap`.
+Eşleşme bir kez yapılır; **Eşleşmeyi iptal et** (bilgisayar) veya
+**Eşleşmeyi kaldır** (telefon) diyene kadar sürer. Kalıcı olması için
+bilgisayarda gnome-keyring veya KWallet gerekir.
+
+API anahtarını iki cihazdan birine bir kez girmeniz yeterlidir; eşleşince
+diğerine de geçer. Sonradan değiştirmek veya silmek de ikisine yansır.
+**QR kodunu ve eşleştirme kodunu kimseyle paylaşmayın: anahtarınıza da erişir.**
+
+### Sesle bilgisayarı yönetme
+1. Bilgisayarda Cihaz Eşleştirme > **Komut ekle**: cümle `müziği durdur`,
+   komut `playerctl pause`.
+2. Telefonda `hey mami` deyin, ardından `müziği durdur`.
+3. `hey mami, bilgisayarda youtube.com aç` da olur. Bu tür işlemler
+   bilgisayarda onay ister (Ayarlar > İzinler'den kapatılabilir).
+
+Uyandırma sözcüğü algılanmazsa Ayarlar > Uyandırma sözcüğü alanına
+`asistan` veya `bilgisayar` yazın.
 
 ## 6. Örnek komutlar (internetsiz çalışır)
 

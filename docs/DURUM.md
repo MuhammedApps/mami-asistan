@@ -1,14 +1,12 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (26 Aralık 2026, GitHub Actions)
+## Doğrulama (27 Aralık 2026, sürüm 1.1.0)
 
 | Kontrol | Sonuç |
 |---|---|
-| Çekirdek testleri (37; şifreli eşleştirme bağlantısı dahil) | **Geçti** |
-| Arayüz testleri (9; 4 ekran genişliğinde taşma dahil) | **Geçti** |
-| Statik analiz | Geçti (yalnızca bilgi notları) |
-| APK derlemesi | **Derlendi** |
-| Linux ve Arch paketi derlemesi | **Derlendi** |
+| Çekirdek testleri (46) | **Geçti** |
+| Statik analiz | Hata yok (yalnızca bilgi notları) |
+| Arayüz testleri, APK, Linux ve Arch derlemesi | GitHub Actions'ta |
 | Gerçek telefonda / bilgisayarda deneme | **Yapılmadı** |
 | Arayüzün gözle kontrolü | **Yapılmadı** |
 | Gerçek Gemini, Vikipedi, DuckDuckGo istekleri | **Yapılmadı** (testlerde sahte sunucu) |
@@ -33,7 +31,11 @@ ama cihazda hiç çalışmadı.
 | Türkçe sesli yanıt | Sistem TTS | espeak-ng | Denenmedi |
 | Araştırma | ✔ | ✔ | Mantık testli (sahte sunucu) |
 | PDF / DOCX / metin analizi | ✔ | ✔ | DOCX çıkarımı testli; PDF denenmedi |
-| Kamera | Sistem kamerası | ffmpeg | Denenmedi |
+| Canlı kamera | Uygulama içi | ffmpeg | Kare ayırma testli, kamera denenmedi |
+| Uyandırma sözcüğü | Vosk, çevrimdışı | Yok | Sözcük süzme testli, mikrofon denenmedi |
+| Telefondan sesli komut | gönderir | yürütür | Eşleştirme ve özel komut testli |
+| Ortak API anahtarı | ✔ | ✔ | Testli |
+| İzin ekranı | Sistem izinleri | Uygulama içi anahtarlar | Denenmedi |
 | Ekran görüntüsü analizi | Galeriden seçilir | Araçla alınır | Denenmedi |
 | Hatırlatıcılar | Sistem bildirimi | Yalnızca uygulama açıkken | Mantık testli, bildirim denenmedi |
 | Cihaz işlemleri (onaylı) | uygulama, URL, ses, ayarlar, alarm, fener, pano | uygulama, URL, ses, ayarlar, pano | Onay akışı testli, işlemler denenmedi |
@@ -44,7 +46,8 @@ QR kodla eşleşir. Görev, hatırlatıcı, not ve hafıza eşitlenir; metin ve 
 gönderilir; telefondan bilgisayarda onaylı işlem istenebilir. Bağlantı ve
 eşitleme mantığı tek bilgisayar üzerinde testli; **iki gerçek cihazla henüz
 denenmedi**. Yalnızca aynı yerel ağda ve iki uygulama da açıkken çalışır.
-Sohbet geçmişi ve API anahtarı eşitlenmez. Connect uygulamasıyla uyumlu değildir.
+API anahtarı eşitlenir; sohbet geçmişi eşitlenmez.
+Bilgisayarın IP adresi değişirse telefon aynı ağda onu arayıp bulur. Connect uygulamasıyla uyumlu değildir.
 
 ## Bilinen sınırlar
 
@@ -61,7 +64,16 @@ Sohbet geçmişi ve API anahtarı eşitlenmez. Connect uygulamasıyla uyumlu de�
   konmadı). Yalnızca koyu tema ve sistem sesleri vardır.
 - Yanıtlarda Markdown biçimlendirmesi çizilmez.
 - Sohbet ve dosyalar cihazda şifrelenmeden tutulur.
-- "Hey MAMI" gibi uyandırma sözcüğü ve arka planda dinleme yoktur.
+- Uyandırma sözcüğü yalnızca Android'dedir; bilgisayarda yoktur.
+- Küçük Türkçe model her sözcüğü iyi tanımaz; yanlış veya kaçan algılama olabilir.
+- Telefonda uygulama açık veya arka planda olmalıdır. Son kullanılanlardan
+  kapatılırsa ya da telefon yeniden başlarsa uygulamayı bir kez açın.
+- Arka planda dinlerken telefonda uygulama/adres açma işlemleri onay penceresi
+  gösteremez; bilgisayara gönderilen komutlar çalışır.
+- Bilgisayarın yanıtı telefona birkaç saniye gecikmeyle gelir.
+- Canlı kamera o cihazın kendi kamerasını gösterir; telefon görüntüsü
+  bilgisayara canlı aktarılmaz.
+- Linux'ta yalnızca ilk kamera (`/dev/video0`) kullanılır.
 - Bazı üreticilerin pil tasarrufu ayarları Android bildirimini geciktirebilir.
 - Android ekran görüntüsünde canlı ekran yakalama yoktur.
 - Flutter 3.50 `material.dart` içe aktarımını kullanımdan kaldırılmış sayıyor;

@@ -12,8 +12,10 @@ import 'services/capture.dart';
 import 'services/device.dart';
 import 'services/link.dart';
 import 'services/notifications.dart';
+import 'services/permissions.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
+import 'services/wake.dart';
 import 'theme.dart';
 import 'widgets/dialogs.dart';
 
@@ -21,7 +23,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = await createState(await getApplicationSupportDirectory());
   runApp(MamiApp(state));
+  // İzinler ilk açılışta istenir; Android verilen izni uygulama
+  // kaldırılana kadar saklar (verilmişse tekrar sorulmaz).
+  if (Platform.isAndroid) await requestPermissions();
   state.startBackgroundChecks();
+  if (Platform.isLinux && !state.settings.permissionsAsked) {
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => unawaited(askDesktopPermissions(state)));
+  }
   unawaited(state.link?.restore());
 }
 
@@ -31,7 +40,8 @@ Future<AppState> createState(Directory dir) async {
   await settings.load();
   final stores = Stores(dir);
   await stores.load();
-  final keys = SecureKeyStore();
+  final keys = SharedKeyStore(
+      SecureKeyStore(), SecureKeyStore('gemini_api_key_time'));
   final android = Platform.isAndroid;
   double rate() => settings.speechRate;
   double pitch() => settings.speechPitch;
@@ -55,8 +65,10 @@ Future<AppState> createState(Directory dir) async {
     settings: settings,
     keys: keys,
     captures: captures,
+    wake: android ? WakeListener() : null,
     link: LinkService(
         controller: controller,
+        keys: KeySync(keys.shared, keys.put),
         settings: settings,
         captures: captures,
         secret: SecureKeyStore('link_secret'),
@@ -64,6 +76,22 @@ Future<AppState> createState(Directory dir) async {
     voice:
         android ? AndroidVoiceInput() : LinuxVoiceInput(controller.transcribe),
   );
+}
+
+Future<void> askDesktopPermissions(AppState state) async {
+  final context = state.navigatorKey.currentContext;
+  if (context == null) return;
+  final ok = await confirmDialog(
+      context,
+      'MAMI izinleri',
+      'MAMI şunları kullanmak istiyor: mikrofon, kamera, ekran görüntüsü ve '
+          'eşleşen telefondan komut alma. Her birini Ayarlar > İzinler '
+          'bölümünden değiştirebilirsiniz.');
+  final s = state.settings;
+  s.allowMic = s.allowCamera = s.allowScreen = s.allowRemote = ok;
+  s.permissionsAsked = true;
+  await s.save();
+  state.refresh();
 }
 
 class MamiApp extends StatefulWidget {

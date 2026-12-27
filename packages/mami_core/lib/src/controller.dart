@@ -49,6 +49,10 @@ class AssistantController {
   /// Eşleşmiş bilgisayarda işlem yaptırır (yalnızca telefonda dolu).
   Future<String> Function(DeviceAction action)? remote;
 
+  /// Eşleşmiş bilgisayara iletilecek cümle mi? İletilirse sonucu döndürür,
+  /// değilse null (yalnızca telefonda dolu).
+  Future<String>? Function(String text)? remoteVoice;
+
   /// Durum veya veri değiştiğinde arayüzü uyarır.
   void Function() onChange = () {};
 
@@ -118,9 +122,14 @@ class AssistantController {
     setState(AssistantState.thinking);
 
     try {
-      final command = attachment == null ? parseCommand(text, now()) : null;
-      if (command != null) {
-        reply.text = await _runCommand(command);
+      final forwarded = attachment == null ? remoteVoice?.call(text) : null;
+      final command = attachment == null && forwarded == null
+          ? parseCommand(text, now())
+          : null;
+      if (forwarded != null || command != null) {
+        reply.text = forwarded != null
+            ? await forwarded
+            : await _runCommand(command!);
         if (generation != _generation) return;
         chat.messages.add(reply);
       } else {
@@ -206,11 +215,13 @@ class AssistantController {
     }
   }
 
-  Future<String> performAction(DeviceAction action) async {
+  /// [confirmed]: kullanıcı bu tür işlemlere önceden izin verdiyse sorulmaz.
+  Future<String> performAction(DeviceAction action,
+      {bool confirmed = false}) async {
     if (!device.supported.contains(action.type)) {
       return 'Bu işlem bu cihazda desteklenmiyor.';
     }
-    if (!await confirm(action)) return 'İşlem iptal edildi.';
+    if (!confirmed && !await confirm(action)) return 'İşlem iptal edildi.';
     try {
       return await device.run(action);
     } catch (e) {

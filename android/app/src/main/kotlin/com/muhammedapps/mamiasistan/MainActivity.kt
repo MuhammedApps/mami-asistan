@@ -1,7 +1,10 @@
 package com.muhammedapps.mamiasistan
 
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -9,18 +12,92 @@ import android.provider.AlarmClock
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
 /** Cihaz işlemleri. Kullanıcı onayı Dart tarafında alınır. */
 class MainActivity : FlutterActivity() {
+    private val permissions = mapOf(
+        "microphone" to Manifest.permission.RECORD_AUDIO,
+        "camera" to Manifest.permission.CAMERA,
+        "notifications" to Manifest.permission.POST_NOTIFICATIONS,
+    )
+    private var pendingPermissions: MethodChannel.Result? = null
+
+    private fun permissionStatus(): Map<String, Boolean> =
+        permissions.mapValues { checkSelfPermission(it.value) == PackageManager.PERMISSION_GRANTED }
+
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, names, results)
+        if (code != REQUEST) return
+        pendingPermissions?.success(permissionStatus())
+        pendingPermissions = null
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        EventChannel(messenger, "mami/wake/events").setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    WakeService.listener = { event -> runOnUiThread { events.success(event) } }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    WakeService.listener = null
+                }
+            },
+        )
+        MethodChannel(messenger, "mami/wake").setMethodCallHandler { call, result ->
+            val service = Intent(this, WakeService::class.java)
+            try {
+                when (call.method) {
+                    "start" -> {
+                        startForegroundService(service)
+                        result.success(null)
+                    }
+                    "stop" -> {
+                        stopService(service)
+                        result.success(null)
+                    }
+                    "pause" -> {
+                        WakeService.setPaused(call.arguments == true)
+                        result.success(null)
+                    }
+                    "available" -> result.success(WakeService.modelAvailable(this))
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("failed", "Dinleme başlatılamadı: ${e.message}", null)
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mami/device")
             .setMethodCallHandler { call, result ->
                 val value = call.argument<String>("value").orEmpty()
                 try {
                     when (call.method) {
+                        "permissionStatus" -> result.success(permissionStatus())
+                        "requestPermissions" -> {
+                            val missing = permissions.values.filter {
+                                checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+                            }
+                            if (missing.isEmpty() || pendingPermissions != null) {
+                                result.success(permissionStatus())
+                            } else {
+                                pendingPermissions = result
+                                requestPermissions(missing.toTypedArray(), REQUEST)
+                            }
+                        }
+                        "openAppSettings" -> {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null),
+                                ),
+                            )
+                            result.success(null)
+                        }
                         "openApp" -> result.success(openApp(value))
                         "openSettings" -> {
                             startActivity(Intent(Settings.ACTION_SETTINGS))
@@ -35,6 +112,16 @@ class MainActivity : FlutterActivity() {
                     result.error("failed", "İşlem yapılamadı: ${e.message}", null)
                 }
             }
+    }
+
+    override fun onDestroy() {
+        // Arayüz yokken dinlemenin anlamı yok.
+        if (isFinishing) stopService(Intent(this, WakeService::class.java))
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val REQUEST = 71
     }
 
     private fun openApp(name: String): String {

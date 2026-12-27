@@ -135,6 +135,21 @@ class MemoryItem {
       isNote: j['note'] == true);
 }
 
+/// Bilgisayarda tanımlanan sesli komut: söylenen cümle → kabuk komutu.
+/// Yalnızca bilgisayarda saklanır; telefona yalnızca cümleler gider.
+class CustomCommand {
+  CustomCommand({required this.id, required this.phrase, required this.run});
+  final String id;
+  final String phrase;
+  final String run;
+
+  Map<String, Object?> toJson() => {'id': id, 'phrase': phrase, 'run': run};
+  factory CustomCommand.fromJson(Map<String, dynamic> j) => CustomCommand(
+      id: j['id'] as String,
+      phrase: j['phrase'] as String,
+      run: j['run'] as String);
+}
+
 int _idCounter = 0;
 String newId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_idCounter++}';

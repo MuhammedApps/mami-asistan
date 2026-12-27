@@ -17,6 +17,7 @@ class LinkService extends ChangeNotifier {
     required this.captures,
     required this.secret,
     required this.baseFile,
+    this.keys,
     bool? isHost,
   }) : isHost = isHost ?? Platform.isLinux;
 
@@ -28,6 +29,15 @@ class LinkService extends ChangeNotifier {
   final KeyStore secret;
   final File baseFile;
   final bool isHost;
+
+  /// İki cihazın ortak API anahtarı.
+  final KeySync? keys;
+
+  /// Bilgisayardan sesli komut yanıtı geldiğinde (telefon).
+  void Function(String reply) onReply = (_) {};
+
+  /// Telefonda: bilgisayarda tanımlı komut cümleleri.
+  List<String> get pcCommands => _guest?.pcCommands ?? const [];
 
   void Function(String message) onMessage = (_) {};
 
@@ -68,6 +78,7 @@ class LinkService extends ChangeNotifier {
         throw const LinkException('Yerel ağ adresi bulunamadı.');
       }
       final host = LinkHost(controller.stores,
+          keys: keys,
           onItem: (i) => unawaited(_receive(i)),
           onSynced: () async => controller.onChange());
       final server = LinkServer(key, (r) async {
@@ -100,6 +111,13 @@ class LinkService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bilgisayarda eşleşmeyi tamamen iptal eder; eski kod artık çalışmaz.
+  Future<void> revoke() async {
+    await stopHost();
+    await secret.write('');
+    notifyListeners();
+  }
+
   static Future<List<String>> localAddresses() async {
     final virtual = RegExp(r'^(docker|br-|veth|virbr|vmnet|lo)');
     final list = await NetworkInterface.list(type: InternetAddressType.IPv4);
@@ -116,9 +134,19 @@ class LinkService extends ChangeNotifier {
   Future<void> pair(String text) async {
     try {
       final info = PairingInfo.parse(text);
-      _guest = LinkGuest(controller.stores, LinkClient(info), baseFile);
+      _guest = LinkGuest(
+          controller.stores,
+          LinkClient(info,
+              discover: (port) async =>
+                  scanSubnet(await localAddresses(), port)),
+          baseFile,
+          keys: keys);
       await secret.write(text.trim());
       controller.remote = sendAction;
+      controller.remoteVoice = (text) {
+        final forPc = routeToPc(text, pcCommands);
+        return forPc == null ? null : sendVoice(forPc);
+      };
       _timer?.cancel();
       _timer =
           Timer.periodic(const Duration(seconds: 6), (_) => unawaited(sync()));
@@ -133,6 +161,7 @@ class LinkService extends ChangeNotifier {
     _timer?.cancel();
     _guest = null;
     controller.remote = null;
+    controller.remoteVoice = null;
     connected = false;
     error = null;
     await secret.write('');
@@ -210,6 +239,13 @@ class LinkService extends ChangeNotifier {
         : result;
   }
 
+  Future<String> sendVoice(String text) async {
+    final result = await _send({'type': 'voice', 'value': text});
+    return result == 'Bilgisayara gönderildi.'
+        ? 'Bilgisayara gönderildi: $text'
+        : result;
+  }
+
   Future<String> sendFile(Attachment a) async => _send({
         'type': 'file',
         'name': a.name,
@@ -229,15 +265,61 @@ class LinkService extends ChangeNotifier {
         case 'action':
           // Yalnızca bilgisayar komut kabul eder; onay penceresi açılır.
           final type = ActionType.values.asNameMap()[item['action']];
-          if (!isHost || type == null) return;
+          if (!isHost || type == null || !settings.allowRemote) return;
           unawaited(controller
-              .performAction(DeviceAction(type, '${item['value']}'))
+              .performAction(DeviceAction(type, '${item['value']}'),
+                  confirmed: settings.remoteNoConfirm)
               .then(onMessage));
+        case 'voice':
+          if (isHost) unawaited(_voiceCommand('${item['value']}'));
+        case 'reply':
+          if (!isHost) onReply('${item['value']}');
       }
     } catch (e) {
       onMessage('$e');
     }
     notifyListeners();
+  }
+
+  /// Telefonda söylenen komutu bilgisayarda yürütür ve sonucu geri yollar.
+  Future<void> _voiceCommand(String text) async {
+    String reply;
+    try {
+      reply = await runVoiceCommand(text);
+    } catch (e) {
+      reply = 'Komut yürütülemedi: $e';
+    }
+    onMessage('Telefondan: $text\n$reply');
+    _host?.outbox.add({'type': 'reply', 'value': reply});
+  }
+
+  Future<String> runVoiceCommand(String text) async {
+    if (!settings.allowRemote) {
+      return 'Bilgisayar ayarlarında telefon komutları kapalı.';
+    }
+    final custom = matchCommand(text, controller.stores.commands.items);
+    if (custom != null) return runShell(custom);
+    final command = parseCommand(text, controller.now());
+    if (command is DeviceCommand) {
+      return controller.performAction(command.action,
+          confirmed: settings.remoteNoConfirm);
+    }
+    await controller.send(text);
+    return controller.current?.messages.last.text ?? '';
+  }
+
+  /// Yalnızca bu bilgisayarda tanımlanmış komutlar çalışır.
+  static Future<String> runShell(CustomCommand command) async {
+    final process = await Process.start('/bin/sh', ['-c', command.run]);
+    unawaited(process.stdout.drain<void>());
+    unawaited(process.stderr.drain<void>());
+    final code =
+        await process.exitCode.timeout(const Duration(seconds: 3), onTimeout: () => -999);
+    return switch (code) {
+      -999 => '"${command.phrase}" başlatıldı.',
+      0 => '"${command.phrase}" çalıştırıldı.',
+      _ => '"${command.phrase}" hata verdi (kod $code).',
+    };
   }
 
   @override

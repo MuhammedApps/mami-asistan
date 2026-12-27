@@ -54,6 +54,8 @@ android {
             // Kişisel kurulum için debug anahtarıyla imzalanır. Mağaza için
             // kendi anahtarınızı tanımlayın (bkz. docs/KURULUM.md).
             signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
+            // JNA ve Vosk yansıma kullanır; küçültmede silinmemeli.
+            proguardFiles("proguard-rules.pro")
         }
     }
 }
@@ -70,4 +72,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Çevrimdışı "uyandırma sözcüğü" tanıma (Apache 2.0).
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
 }

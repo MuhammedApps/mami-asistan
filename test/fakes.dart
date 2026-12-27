@@ -63,7 +63,8 @@ AppState fakeApp(Directory dir) {
     controller: controller,
     settings: settings,
     keys: _Keys(),
-    captures: CaptureService(Directory('${dir.path}/dosyalar')),
+    captures: CaptureService(Directory('${dir.path}/dosyalar'),
+        monitorSource: () async => const []),
     voice: silent,
     link: link,
   );

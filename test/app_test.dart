@@ -109,4 +109,14 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  test('telefondan gelen özel komut bilgisayarda çalışır', () async {
+    app.stores.commands.items.add(
+        CustomCommand(id: '1', phrase: 'dosya oluştur', run: 'touch "${dir.path}/oldu"'));
+    expect(await app.link!.runVoiceCommand('Dosya oluştur'),
+        '"dosya oluştur" çalıştırıldı.');
+    expect(File('${dir.path}/oldu').existsSync(), isTrue);
+    app.settings.allowRemote = false;
+    expect(await app.link!.runVoiceCommand('dosya oluştur'), contains('kapalı'));
+  });
 }

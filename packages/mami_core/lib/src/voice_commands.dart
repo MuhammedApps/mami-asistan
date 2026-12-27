@@ -1,0 +1,147 @@
+/// Uyandırma sözcüğü ve sesle bilgisayara yönlendirme (saf Dart).
+library;
+
+import 'models.dart';
+import 'turkish.dart';
+
+const defaultWakeWord = 'hey mami';
+
+/// Karşılaştırma için sadeleştirme: küçük harf, Türkçe harfler ASCII'ye,
+/// noktalama yok.
+String normalizeSpeech(String text) {
+  const map = {'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'â': 'a'};
+  final out = StringBuffer();
+  for (final c in trLower(text).split('')) {
+    out.write(map[c] ?? c);
+  }
+  return out
+      .toString()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim();
+}
+
+int editDistance(String a, String b) {
+  var previous = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final current = List<int>.filled(b.length + 1, i);
+    for (var j = 1; j <= b.length; j++) {
+      var best = previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1);
+      if (previous[j] + 1 < best) best = previous[j] + 1;
+      if (current[j - 1] + 1 < best) best = current[j - 1] + 1;
+      current[j] = best;
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+/// Uyandırma sözcüğü duyuldu; [command] boşsa komut sonraki cümlede beklenir.
+class WakeResult {
+  const WakeResult(this.command);
+  final String command;
+}
+
+/// Sürekli dinlemeden gelen cümleleri süzer. Uyandırma sözcüğü olmayan
+/// konuşmalar hiçbir yere gönderilmez.
+class WakeDetector {
+  WakeDetector({this.word = defaultWakeWord, DateTime Function()? clock})
+      : _now = clock ?? DateTime.now;
+
+  String word;
+  final DateTime Function() _now;
+  static const window = Duration(seconds: 8);
+  DateTime? _armedUntil;
+
+  bool get armed => _armedUntil != null && _now().isBefore(_armedUntil!);
+
+  void reset() => _armedUntil = null;
+
+  /// Komut bekleme süresini yeniden başlatır ("Efendim" dedikten sonra).
+  void arm() => _armedUntil = _now().add(window);
+
+  WakeResult? feed(String utterance) {
+    final spoken = utterance.trim().split(RegExp(r'\s+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (spoken.isEmpty) return null;
+    final end = _wakeEnd([for (final w in spoken) normalizeSpeech(w)]);
+    if (end != null) {
+      final rest = spoken.sublist(end).join(' ');
+      if (rest.isEmpty) {
+        arm();
+      } else {
+        reset();
+      }
+      return WakeResult(rest);
+    }
+    if (!armed) return null;
+    reset();
+    return WakeResult(spoken.join(' '));
+  }
+
+  /// Uyandırma sözcüğünden sonraki ilk kelimenin sırası; yoksa null.
+  int? _wakeEnd(List<String> tokens) {
+    final wake = normalizeSpeech(word).split(' ');
+    if (wake.first.isEmpty) return null;
+    bool near(String heard, String wanted) =>
+        heard == wanted ||
+        (wanted.length >= 4 && editDistance(heard, wanted) <= 1) ||
+        // "hey" tanıyıcıda sık sık "ey" veya "he" olarak çıkar.
+        (wanted == 'hey' && (heard == 'ey' || heard == 'he'));
+    // Cümlenin ilk birkaç kelimesinde aranır; ortada geçmesi sayılmaz.
+    for (var i = 0; i < tokens.length && i <= 2; i++) {
+      if (i + wake.length <= tokens.length) {
+        var match = true;
+        for (var j = 0; j < wake.length; j++) {
+          if (!near(tokens[i + j], wake[j])) match = false;
+        }
+        if (match) return i + wake.length;
+      }
+      // Varsayılan sözcükte "mami" tek başına da yeterlidir (tam eşleşme).
+      if (normalizeSpeech(word) == defaultWakeWord && tokens[i] == 'mami') {
+        return i + 1;
+      }
+    }
+    return null;
+  }
+}
+
+/// Söylenen cümleye en çok benzeyen özel komut; yeterince benzemiyorsa null.
+/// Yanlış komut çalıştırmamak için eşik yüksektir.
+String? matchPhrase(String utterance, Iterable<String> phrases) {
+  final heard = normalizeSpeech(utterance);
+  if (heard.isEmpty) return null;
+  String? best;
+  var bestScore = 0.0;
+  for (final phrase in phrases) {
+    final wanted = normalizeSpeech(phrase);
+    if (wanted.isEmpty) continue;
+    final length = heard.length > wanted.length ? heard.length : wanted.length;
+    final score = 1 - editDistance(heard, wanted) / length;
+    if (score > bestScore) {
+      best = phrase;
+      bestScore = score;
+    }
+  }
+  return bestScore >= 0.8 ? best : null;
+}
+
+CustomCommand? matchCommand(String utterance, List<CustomCommand> commands) {
+  final phrase = matchPhrase(utterance, commands.map((c) => c.phrase));
+  if (phrase == null) return null;
+  return commands.firstWhere((c) => c.phrase == phrase);
+}
+
+/// "bilgisayarda …" önekinden sonrası; önek yoksa null.
+String? stripPcPrefix(String text) {
+  final m = RegExp(r'^\s*(bilgisayarda|bilgisayarımda|bilgisayara|pc.de)\b[\s,:]*')
+      .firstMatch(trLower(text));
+  if (m == null) return null;
+  final rest = text.substring(m.end).trim();
+  return rest.isEmpty ? null : rest;
+}
+
+/// Telefonda söylenen cümle bilgisayara mı gitmeli? Gidecekse gönderilecek
+/// metni döndürür: "bilgisayarda …" ile başlayanlar ve bilgisayardaki özel
+/// komutlara uyanlar.
+String? routeToPc(String text, Iterable<String> pcPhrases) =>
+    stripPcPrefix(text) ?? matchPhrase(text, pcPhrases);

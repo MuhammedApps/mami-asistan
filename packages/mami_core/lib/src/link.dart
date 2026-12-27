@@ -91,6 +91,36 @@ Future<Uint8List> _readLimited(Stream<List<int>> stream) async {
   return out.takeBytes();
 }
 
+/// İki cihazın ortak API anahtarı. [at]: son değişiklik zamanı (ms).
+class SharedKey {
+  const SharedKey(this.value, this.at);
+  final String value;
+  final int at;
+
+  static const none = SharedKey('', 0);
+
+  Map<String, Object?> toJson() => {'v': value, 'at': at};
+  static SharedKey fromJson(Object? j) => j is Map
+      ? SharedKey('${j['v'] ?? ''}', (j['at'] as num? ?? 0).toInt())
+      : none;
+
+  /// En son değiştirilen kazanır; eşitse [host] (bilgisayar).
+  static SharedKey newer(SharedKey host, SharedKey guest) =>
+      guest.at > host.at ? guest : host;
+}
+
+/// Anahtarı okuma/yazma; iki tarafta da uygulama sağlar.
+class KeySync {
+  const KeySync(this.read, this.write);
+  final Future<SharedKey> Function() read;
+  final Future<void> Function(SharedKey key) write;
+
+  Future<void> adopt(SharedKey key) async {
+    final mine = await read();
+    if (key.at > mine.at && key.value != mine.value) await write(key);
+  }
+}
+
 class LinkServer {
   LinkServer(this.key, this.handler);
   final String key;
@@ -160,8 +190,12 @@ class LinkServer {
 }
 
 class LinkClient {
-  LinkClient(this.info, {this.timeout = const Duration(seconds: 5)});
+  LinkClient(this.info,
+      {this.timeout = const Duration(seconds: 5), this.discover});
   final PairingInfo info;
+
+  /// Kayıtlı adresler yanıt vermezse (IP değişmişse) aday adresleri bulur.
+  final Future<List<String>> Function(int port)? discover;
   final Duration timeout;
   String? _host;
 
@@ -170,7 +204,23 @@ class LinkClient {
         {...data, 't': DateTime.now().millisecondsSinceEpoch},
         info.key,
         'istek');
-    final hosts = <String>{?_host, ...info.hosts};
+    final tried = <String>{?_host, ...info.hosts};
+    var reply = await _tryHosts(tried, sealed);
+    if (reply == null && discover != null) {
+      final found = (await discover!(info.port))
+          .where((h) => !tried.contains(h))
+          .toList();
+      // Ağdaki başka bir MAMI bizim anahtarımızı çözemez; o adres atlanır.
+      reply = await _tryHosts(found, sealed, scanning: true);
+    }
+    if (reply != null) return reply;
+    throw const LinkException('Bilgisayara ulaşılamadı. İki cihaz aynı ağda, '
+        'bilgisayarda MAMI açık olmalı (güvenlik duvarını da kontrol edin).');
+  }
+
+  Future<Map<String, dynamic>?> _tryHosts(
+      Iterable<String> hosts, Uint8List sealed,
+      {bool scanning = false}) async {
     for (final host in hosts) {
       final client = HttpClient()..connectionTimeout = timeout;
       try {
@@ -179,6 +229,7 @@ class LinkClient {
         request.add(sealed);
         final response = await request.close().timeout(timeout * 6);
         if (response.statusCode == 403) {
+          if (scanning) continue;
           throw const LinkException(
               'Eşleştirme kodu artık geçerli değil. Yeniden eşleştirin.');
         }
@@ -201,9 +252,33 @@ class LinkClient {
         client.close(force: true);
       }
     }
-    throw const LinkException('Bilgisayara ulaşılamadı. İki cihaz aynı ağda, '
-        'bilgisayarda MAMI açık olmalı (güvenlik duvarını da kontrol edin).');
+    return null;
   }
+}
+
+/// Aynı /24 ağında [port] bağlantısını kabul eden adresler.
+Future<List<String>> scanSubnet(List<String> ownAddresses, int port,
+    {Duration timeout = const Duration(milliseconds: 600)}) async {
+  final found = <String>[];
+  for (final own in ownAddresses) {
+    final dot = own.lastIndexOf('.');
+    if (dot < 0 || own.startsWith('127.')) continue;
+    final prefix = own.substring(0, dot + 1);
+    for (var first = 1; first < 255; first += 32) {
+      await Future.wait([
+        for (var i = first; i < first + 32 && i < 255; i++)
+          () async {
+            try {
+              final socket = await Socket.connect('$prefix$i', port,
+                  timeout: timeout);
+              socket.destroy();
+              found.add('$prefix$i');
+            } catch (_) {}
+          }()
+      ]);
+    }
+  }
+  return found;
 }
 
 // ------------------------------------------------------------- Eşitleme
@@ -267,8 +342,10 @@ Future<void> applySnapshot(Stores s, Snapshot snap) async {
 
 /// Bilgisayar tarafı: telefondan gelen isteği işler.
 class LinkHost {
-  LinkHost(this.stores, {required this.onItem, required this.onSynced});
+  LinkHost(this.stores,
+      {required this.onItem, required this.onSynced, this.keys});
   final Stores stores;
+  final KeySync? keys;
 
   /// Telefondan gelen metin, dosya veya cihaz komutu.
   final void Function(Map<String, dynamic> item) onItem;
@@ -283,19 +360,35 @@ class LinkHost {
     final merged = merge3(snapshotFromJson(request['base']),
         snapshotFromJson(request['local']), snapshotOf(stores));
     await applySnapshot(stores, merged);
+    SharedKey? key;
+    final sync = keys;
+    if (sync != null) {
+      key = SharedKey.newer(
+          await sync.read(), SharedKey.fromJson(request['key']));
+      await sync.adopt(key);
+    }
     for (final item in request['items'] as List? ?? const []) {
       onItem((item as Map).cast<String, dynamic>());
     }
     await onSynced();
     final items = List.of(outbox);
     outbox.clear();
-    return {'data': merged, 'items': items};
+    return {
+      'data': merged,
+      'items': items,
+      if (key != null) 'key': key.toJson(),
+      'commands': [for (final c in stores.commands.items) c.phrase],
+    };
   }
 }
 
 /// Telefon tarafı.
 class LinkGuest {
-  LinkGuest(this.stores, this.client, this.baseFile);
+  LinkGuest(this.stores, this.client, this.baseFile, {this.keys});
+  final KeySync? keys;
+
+  /// Bilgisayardaki özel komut cümleleri (son eşitlemeden).
+  List<String> pcCommands = const [];
   final Stores stores;
   final LinkClient client;
   final File baseFile;
@@ -316,8 +409,17 @@ class LinkGuest {
       final sent = snapshotOf(stores);
       // İstek sırasında değişen kayıtlar ayrı bir kopyayla karşılaştırılır.
       final frozen = snapshotFromJson(jsonDecode(jsonEncode(sent)));
-      final reply = await client
-          .call({'base': await _base(), 'local': frozen, 'items': items});
+      final key = await keys?.read();
+      final reply = await client.call({
+        'base': await _base(),
+        'local': frozen,
+        'items': items,
+        if (key != null) 'key': key.toJson(),
+      });
+      await keys?.adopt(SharedKey.fromJson(reply['key']));
+      pcCommands = [
+        for (final c in reply['commands'] as List? ?? const []) '$c'
+      ];
       final remote = snapshotFromJson(reply['data']);
       await applySnapshot(
           stores, merge3(frozen, snapshotOf(stores), remote));

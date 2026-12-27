@@ -24,6 +24,23 @@ class Settings {
   bool linkEnabled = false;
   AnimationLevel animation = AnimationLevel.full;
 
+  /// Android: "Hey MAMI" sürekli dinlemesi.
+  bool wakeEnabled = true;
+  String wakeWord = defaultWakeWord;
+
+  /// Bilgisayar: telefondan gelen cihaz işlemleri onay sormadan yapılsın.
+  bool remoteNoConfirm = false;
+
+  /// Bilgisayarda sistem izin listesi olmadığı için uygulama içi izinler.
+  bool permissionsAsked = false;
+  bool allowMic = true;
+  bool allowCamera = true;
+  bool allowScreen = true;
+  bool allowRemote = true;
+
+  /// Ekran analizi hedefi: '' her seferinde sor, 'all', 'region' veya ekran adı.
+  String screenTarget = '';
+
   Future<void> load() async {
     final f = file;
     if (f == null || !await f.exists()) return;
@@ -39,6 +56,15 @@ class Settings {
       linkEnabled = j['linkEnabled'] as bool? ?? false;
       animation = AnimationLevel.values.asNameMap()[j['animation']] ??
           AnimationLevel.full;
+      wakeEnabled = j['wakeEnabled'] as bool? ?? true;
+      wakeWord = j['wakeWord'] as String? ?? defaultWakeWord;
+      remoteNoConfirm = j['remoteNoConfirm'] as bool? ?? false;
+      permissionsAsked = j['permissionsAsked'] as bool? ?? false;
+      allowMic = j['allowMic'] as bool? ?? true;
+      allowCamera = j['allowCamera'] as bool? ?? true;
+      allowScreen = j['allowScreen'] as bool? ?? true;
+      allowRemote = j['allowRemote'] as bool? ?? true;
+      screenTarget = j['screenTarget'] as String? ?? '';
     } catch (_) {}
   }
 
@@ -53,6 +79,15 @@ class Settings {
       'voiceName': voiceName,
       'fastReplies': fastReplies,
       'linkEnabled': linkEnabled,
+      'wakeEnabled': wakeEnabled,
+      'wakeWord': wakeWord,
+      'remoteNoConfirm': remoteNoConfirm,
+      'permissionsAsked': permissionsAsked,
+      'allowMic': allowMic,
+      'allowCamera': allowCamera,
+      'allowScreen': allowScreen,
+      'allowRemote': allowRemote,
+      'screenTarget': screenTarget,
     }));
   }
 }
@@ -99,5 +134,34 @@ class SecureKeyStore implements KeyStore {
     } catch (_) {
       persistent = false;
     }
+  }
+}
+
+/// Eşleşen cihazla paylaşılan anahtar: değişiklik zamanı da saklanır.
+class SharedKeyStore implements KeyStore {
+  SharedKeyStore(this.value, this.time);
+  final KeyStore value;
+  final KeyStore time;
+
+  @override
+  bool get persistent => value.persistent;
+
+  @override
+  Future<String> read() => value.read();
+
+  @override
+  Future<void> write(String key) => put(
+      SharedKey(key.trim(), DateTime.now().millisecondsSinceEpoch));
+
+  Future<void> put(SharedKey key) async {
+    await value.write(key.value);
+    await time.write('${key.at}');
+  }
+
+  Future<SharedKey> shared() async {
+    final key = await value.read();
+    final at = int.tryParse(await time.read());
+    // Eski sürümden kalan anahtarın zamanı yoktur.
+    return SharedKey(key, at ?? (key.isEmpty ? 0 : 1));
   }
 }

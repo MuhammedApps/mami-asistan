@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
 import '../app_state.dart';
+import '../services/permissions.dart';
 import '../services/settings.dart';
 import '../services/voice.dart';
 import '../theme.dart';
@@ -19,17 +22,30 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _key = TextEditingController();
   final _name = TextEditingController();
-  bool _hasKey = false;
   bool _init = false;
   String? _status;
   List<String> _models = geminiSuggestedModels;
   List<String> _voices = const [];
+  List<Monitor> _monitors = const [];
+  Map<String, bool> _permissions = const {};
+  AppLifecycleListener? _lifecycle;
+
+  Future<void> _loadPermissions(Future<Map<String, bool>> from) async {
+    final result = await from;
+    if (!mounted) return;
+    setState(() => _permissions = result);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_init) return;
     _init = true;
+    if (Platform.isAndroid) {
+      // Telefon ayarlarından dönünce izin durumu yenilenir.
+      _lifecycle = AppLifecycleListener(
+          onResume: () => _loadPermissions(permissionStatus()));
+    }
     final app = AppScope.of(context);
     _name.text = app.settings.userName;
     final speaker = app.controller.speaker;
@@ -38,13 +54,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (mounted) setState(() => _voices = v);
       }, onError: (Object _) {});
     }
-    app.keys.read().then((k) {
-      if (mounted) setState(() => _hasKey = k.isNotEmpty);
+    app.refreshKeyIfChanged();
+    app.captures.monitors().then((m) {
+      if (mounted) setState(() => _monitors = m);
     });
+    if (Platform.isAndroid) _loadPermissions(permissionStatus());
   }
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
     _key.dispose();
     _name.dispose();
     super.dispose();
@@ -56,7 +75,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await app.refreshKey();
     _key.clear();
     setState(() {
-      _hasKey = true;
       _status = app.keys.persistent
           ? 'Anahtar güvenli kasaya kaydedildi.'
           : 'Güvenli kasa bulunamadı: anahtar yalnızca bu oturumda tutulacak. '
@@ -92,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final s = app.settings;
+    final hasKey = app.hasKey ?? false;
     final facts = app.stores.memory.items.where((m) => !m.isNote).toList();
     final models = {..._models, s.model}.toList();
 
@@ -102,7 +121,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return MamiPage(title: 'Ayarlar', children: [
       block('AI SERVİSİ — GEMINI (ÜCRETSİZ KATMAN)', [
-        Text(_hasKey ? 'Kayıtlı anahtar var.' : 'Anahtar girilmemiş.'),
+        Text(hasKey
+            ? 'Kayıtlı anahtar var. Eşleşen cihazla ortak kullanılır.'
+            : 'Anahtar girilmemiş. Eşleşen cihazda girilirse buraya da gelir.'),
         const SizedBox(height: 8),
         const ApiKeyLink(),
         const SizedBox(height: 6),
@@ -126,17 +147,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           FilledButton(
               onPressed: () => _saveKey(app), child: const Text('Kaydet')),
           OutlinedButton(
-              onPressed: _hasKey ? () => _test(app) : null,
+              onPressed: hasKey ? () => _test(app) : null,
               child: const Text('Bağlantıyı dene')),
           TextButton(
-              onPressed: _hasKey
+              onPressed: hasKey
                   ? () async {
                       await app.keys.write('');
                       await app.refreshKey();
-                      setState(() {
-                        _hasKey = false;
-                        _status = 'Anahtar silindi.';
-                      });
+                      setState(() => _status =
+                          'Anahtar silindi (eşleşen cihazdan da silinir).');
                     }
                   : null,
               child: const Text('Anahtarı sil')),
@@ -217,6 +236,104 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Text('Sesi dene')),
         ),
       ]),
+      block('İZİNLER', [
+        if (Platform.isAndroid) ...[
+          for (final p in permissionLabels.entries)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(_permissions[p.key] == true
+                  ? Icons.check_circle
+                  : Icons.cancel_outlined),
+              title: Text(p.value),
+              subtitle: Text(
+                  _permissions[p.key] == true ? 'İzin verildi' : 'İzin yok'),
+            ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton(
+                onPressed: () async {
+                  await _loadPermissions(requestPermissions());
+                  await app.applyWake();
+                },
+                child: const Text('İzinleri iste')),
+            const OutlinedButton(
+                onPressed: openAppSettings,
+                child: Text('Telefon ayarlarında aç')),
+          ]),
+          const Text(
+              'İzinlerin kalıcı olması için telefon ayarlarında "Kullanılmıyorsa '
+              'izinleri kaldır" seçeneğini kapatın.',
+              style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+        ] else ...[
+          for (final p in <(String, bool, void Function(Settings, bool))>[
+            ('Mikrofon', s.allowMic, (s, v) => s.allowMic = v),
+            ('Kamera', s.allowCamera, (s, v) => s.allowCamera = v),
+            ('Ekran görüntüsü', s.allowScreen, (s, v) => s.allowScreen = v),
+            (
+              'Telefondan komut alma',
+              s.allowRemote,
+              (s, v) => s.allowRemote = v
+            ),
+          ])
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(p.$1),
+                value: p.$2,
+                onChanged: (v) => _change(app, (s) => p.$3(s, v))),
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Telefon işlemlerini onaysız yap'),
+              subtitle: const Text(
+                  'Kapalıyken her adres/uygulama açma için onay sorulur. '
+                  'Kendi tanımladığınız komutlar sorulmaz.'),
+              value: s.remoteNoConfirm,
+              onChanged: (v) => _change(app, (s) => s.remoteNoConfirm = v)),
+        ],
+      ]),
+      if (app.wake != null)
+        block('UYANDIRMA SÖZCÜĞÜ', [
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sözcükle uyandır (çevrimdışı dinleme)'),
+              subtitle: Text(app.wake!.error ??
+                  (app.wake!.running ? 'Dinliyor' : 'Kapalı')),
+              value: s.wakeEnabled,
+              onChanged: (v) {
+                _change(app, (s) => s.wakeEnabled = v);
+                app.applyWake();
+              }),
+          TextFormField(
+              initialValue: s.wakeWord,
+              decoration: const InputDecoration(
+                  labelText: 'Sözcük (algılamazsa "asistan" deneyin)'),
+              onChanged: (v) {
+                _change(app, (s) => s.wakeWord = v.trim());
+                app.wake!.detector.word = v.trim();
+              }),
+          const Text(
+              'Açıkken mikrofon sürekli çalışır, bildirim görünür ve pil '
+              'tüketimi artar. Ses bu aşamada cihazdan çıkmaz. Uygulamayı son '
+              'kullanılanlardan kaydırıp kapatırsanız dinleme durur.',
+              style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+        ]),
+      if (Platform.isLinux)
+        block('EKRAN ANALİZİ', [
+          DropdownButtonFormField<String>(
+            key: ValueKey('${s.screenTarget}${_monitors.length}'),
+            initialValue: s.screenTarget.isEmpty ||
+                    screenOptions(_monitors).containsKey(s.screenTarget)
+                ? s.screenTarget
+                : '',
+            isExpanded: true,
+            decoration:
+                const InputDecoration(labelText: 'Analiz edilecek ekran'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Her seferinde sor')),
+              for (final o in screenOptions(_monitors).entries)
+                DropdownMenuItem(value: o.key, child: Text(o.value)),
+            ],
+            onChanged: (v) => _change(app, (s) => s.screenTarget = v!),
+          ),
+        ]),
       block('GÖRÜNÜM', [
         TextField(
             controller: _name,

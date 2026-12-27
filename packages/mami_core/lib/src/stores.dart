@@ -47,15 +47,23 @@ class Stores {
         reminders = JsonList(File('${dir.path}/hatirlaticilar.json'),
             Reminder.fromJson, (r) => r.toJson()),
         memory = JsonList(File('${dir.path}/hafiza.json'), MemoryItem.fromJson,
-            (m) => m.toJson());
+            (m) => m.toJson()),
+        commands = JsonList(File('${dir.path}/komutlar.json'),
+            CustomCommand.fromJson, (c) => c.toJson());
 
   final JsonList<Conversation> chats;
   final JsonList<Task> tasks;
   final JsonList<Reminder> reminders;
   final JsonList<MemoryItem> memory;
+  final JsonList<CustomCommand> commands;
 
   Future<void> load() async {
-    await Future.wait(
-        [chats.load(), tasks.load(), reminders.load(), memory.load()]);
+    await Future.wait([
+      chats.load(),
+      tasks.load(),
+      reminders.load(),
+      memory.load(),
+      commands.load(),
+    ]);
   }
 }

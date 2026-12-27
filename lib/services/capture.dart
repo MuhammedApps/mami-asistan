@@ -18,8 +18,11 @@ class CaptureException implements Exception {
 /// Dosya, fotoğraf ve ekran görüntüsü alma. Alınan dosyalar uygulamanın
 /// kendi klasörüne kopyalanır.
 class CaptureService {
-  CaptureService(this.directory);
+  CaptureService(this.directory, {this.monitorSource});
   final Directory directory;
+
+  /// Testlerde sistem araçları yerine kullanılır.
+  final Future<List<Monitor>> Function()? monitorSource;
 
   List<Attachment> list() {
     if (!directory.existsSync()) return const [];
@@ -81,58 +84,106 @@ class CaptureService {
     return _import(file.path, file.name);
   }
 
-  Future<Attachment?> takePhoto() async {
-    cameraActive.value = true;
+  /// Ekran listesi (Hyprland, Sway, X11/XWayland). Bulunamazsa boş.
+  Future<List<Monitor>> monitors() async {
+    final source = monitorSource;
+    if (source != null) return source();
+    Future<String> run(String tool, List<String> args) async {
+      try {
+        final r = await Process.run(tool, args)
+            .timeout(const Duration(seconds: 5));
+        return r.exitCode == 0 ? '${r.stdout}' : '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    for (final list in [
+      parseWaylandMonitors(await run('hyprctl', ['monitors', '-j'])),
+      parseWaylandMonitors(
+          await run('swaymsg', ['-t', 'get_outputs', '-r'])),
+      parseXrandr(await run('xrandr', ['--listmonitors'])),
+    ]) {
+      if (list.isNotEmpty) return list;
+    }
+    return const [];
+  }
+
+  static Future<bool> _try(String tool, List<String> args, String path,
+      {Duration timeout = const Duration(seconds: 15)}) async {
     try {
-      if (Platform.isAndroid) {
-        final shot = await ImagePicker().pickImage(
-            source: ImageSource.camera, maxWidth: 2048, imageQuality: 85);
-        return shot == null ? null : await _import(shot.path, 'foto.jpg');
-      }
-      final path = await _target('foto.jpg');
-      // İlk kareler karanlık olabildiği için 15. kare alınır.
-      final result = await Process.run('ffmpeg', [
-        '-hide_banner', '-loglevel', 'error', '-f', 'v4l2', //
-        '-i', '/dev/video0', '-vf', r'select=gte(n\,15)', '-frames:v', '1', path
-      ]).timeout(const Duration(seconds: 20));
-      if (result.exitCode != 0) {
-        throw CaptureException('Kameraya erişilemedi (/dev/video0).');
-      }
-      return _attachment(File(path));
-    } on ProcessException {
-      throw CaptureException('Kamera için "ffmpeg" paketini kurun.');
-    } finally {
-      cameraActive.value = false;
+      final r = await Process.run(tool, args).timeout(timeout);
+      return r.exitCode == 0 && await File(path).exists();
+    } catch (_) {
+      return false;
     }
   }
 
-  /// Android'de galeriden ekran görüntüsü seçilir; Linux'ta doğrudan alınır.
+  Future<bool> _fullScreen(String path) async =>
+      await _try('grim', [path], path) ||
+      await _try('spectacle', ['-b', '-n', '-f', '-o', path], path) ||
+      await _try('gnome-screenshot', ['-f', path], path) ||
+      await _try('maim', [path], path) ||
+      await _try('scrot', [path], path);
+
+  Future<bool> _region(String path) async {
+    const wait = Duration(minutes: 1);
+    try {
+      final area = await Process.run('slurp', const []).timeout(wait);
+      if (area.exitCode == 0 &&
+          await _try('grim', ['-g', '${area.stdout}'.trim(), path], path)) {
+        return true;
+      }
+    } catch (_) {}
+    return await _try('spectacle', ['-b', '-n', '-r', '-o', path], path,
+            timeout: wait) ||
+        await _try('maim', ['-s', path], path, timeout: wait) ||
+        await _try('gnome-screenshot', ['-a', '-f', path], path, timeout: wait);
+  }
+
+  Future<bool> _monitor(Monitor m, String path) async {
+    if (await _try('grim', ['-o', m.name, path], path) ||
+        await _try('maim', ['-g', m.maimRegion, path], path)) {
+      return true;
+    }
+    // Tek ekran seçemeyen araçlar: tümünü al, ffmpeg ile kırp.
+    final all = '$path.tum.png';
+    if (!await _fullScreen(all)) return false;
+    final ok = await _try(
+        'ffmpeg',
+        [
+          '-hide_banner', '-loglevel', 'error', '-y', '-i', all, //
+          '-vf', 'crop=${m.width}:${m.height}:${m.x}:${m.y}', path
+        ],
+        path);
+    await File(all).delete();
+    return ok;
+  }
+
+  /// Android'de galeriden ekran görüntüsü seçilir; Linux'ta [target]
+  /// ('all', 'region' veya ekran adı) alınır.
   Future<Attachment?> screenshot(
-      {Duration delay = const Duration(seconds: 3)}) async {
+      {String target = 'all',
+      Duration delay = const Duration(seconds: 3)}) async {
     if (Platform.isAndroid) {
       final shot = await ImagePicker().pickImage(source: ImageSource.gallery);
       return shot == null ? null : await _import(shot.path, shot.name);
     }
+    final chosen =
+        (await monitors()).where((m) => m.name == target).firstOrNull;
+    if (target != 'all' && target != 'region' && chosen == null) {
+      throw CaptureException('"$target" ekranı artık bağlı değil.');
+    }
     await Future<void>.delayed(delay);
     final path = await _target('ekran.png');
-    final tools = <List<String>>[
-      ['grim', path],
-      ['spectacle', '-b', '-n', '-o', path],
-      ['gnome-screenshot', '-f', path],
-      ['maim', path],
-      ['scrot', path],
-    ];
-    for (final tool in tools) {
-      try {
-        final r = await Process.run(tool.first, tool.sublist(1))
-            .timeout(const Duration(seconds: 15));
-        if (r.exitCode == 0 && await File(path).exists()) {
-          return _attachment(File(path));
-        }
-      } catch (_) {}
-    }
-    throw CaptureException('Ekran görüntüsü alınamadı. grim, spectacle, '
-        'gnome-screenshot, maim veya scrot kurun.');
+    final ok = chosen != null
+        ? await _monitor(chosen, path)
+        : target == 'region'
+            ? await _region(path)
+            : await _fullScreen(path);
+    if (ok) return _attachment(File(path));
+    throw CaptureException('Ekran görüntüsü alınamadı. Wayland: grim ve slurp '
+        '(veya spectacle); X11: maim kurun.');
   }
 
   Future<void> delete(Attachment a) async {

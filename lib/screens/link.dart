@@ -25,7 +25,8 @@ class LinkScreen extends StatelessWidget {
       const Text(
           'İki cihaz aynı Wi-Fi ağında olmalı. Görevler, hatırlatıcılar, notlar '
           've hafıza eşitlenir; metin ve dosya gönderilebilir. Bağlantı '
-          'uçtan uca şifrelidir. Sohbet geçmişi ve API anahtarı gönderilmez.',
+          'uçtan uca şifrelidir. API anahtarı iki cihazda ortak olur; sohbet '
+          'geçmişi gönderilmez. Eşleşme siz iptal edene kadar sürer.',
           style: TextStyle(color: MamiColors.muted)),
       const SizedBox(height: 12),
       if (link.error != null)
@@ -52,6 +53,11 @@ class LinkScreen extends StatelessWidget {
                   ? 'Telefon bekleniyor…'
                   : 'Telefon son olarak ${trTime(link.lastSeen!)} saatinde bağlandı.',
               textAlign: TextAlign.center),
+          if (!link.secret.persistent)
+            const Text(
+                'Güvenli kasa yok: eşleşme uygulama kapanınca unutulur. '
+                'gnome-keyring veya KWallet kurun.',
+                style: TextStyle(color: MamiColors.orange)),
           Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
             TextButton(
                 onPressed: () async {
@@ -64,9 +70,53 @@ class LinkScreen extends StatelessWidget {
                 child: const Text('Yeni kod (eskisini iptal et)')),
             TextButton(
                 onPressed: () => link.stopHost(), child: const Text('Kapat')),
+            TextButton(
+                onPressed: () async {
+                  if (await confirmDialog(context, 'Eşleşme iptal edilsin mi?',
+                      'Telefonun yeniden QR okutması gerekir.',
+                      ok: 'İptal et')) {
+                    await link.revoke();
+                  }
+                },
+                child: const Text('Eşleşmeyi iptal et')),
           ]),
           ..._send(context, app, link),
         ],
+        const SizedBox(height: 16),
+        const SectionTitle('TELEFONDAN SESLİ KOMUTLARIM'),
+        const Text(
+            'Telefonda bu cümleyi söylediğinizde bu bilgisayarda komut çalışır. '
+            'Örnek: "müziği durdur" → playerctl pause',
+            style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+        for (final c in app.stores.commands.items)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(c.phrase),
+            subtitle: Text(c.run),
+            trailing: IconButton(
+                tooltip: 'Sil',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  app.stores.commands.items.remove(c);
+                  await app.stores.commands.save();
+                  app.refresh();
+                }),
+          ),
+        OutlinedButton.icon(
+            onPressed: () async {
+              final phrase = await textDialog(context, 'Söyleyeceğiniz cümle',
+                  hint: 'tarayıcıyı aç');
+              if (phrase == null || !context.mounted) return;
+              final run = await textDialog(context, 'Çalışacak komut',
+                  hint: 'firefox');
+              if (run == null) return;
+              app.stores.commands.items.add(
+                  CustomCommand(id: newId(), phrase: phrase, run: run));
+              await app.stores.commands.save();
+              app.refresh();
+            },
+            icon: const Icon(Icons.add),
+            label: const Text('Komut ekle')),
       ];
 
   List<Widget> _phone(BuildContext context, AppState app, LinkService link) => [
@@ -118,9 +168,11 @@ class LinkScreen extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
-                'Sohbette de söyleyebilirsiniz: "bilgisayarda youtube.com aç"',
+                'Sesle veya sohbette: "bilgisayarda youtube.com aç"',
                 style: TextStyle(color: MamiColors.muted, fontSize: 12)),
           ),
+          if (link.pcCommands.isNotEmpty)
+            Text('Bilgisayar komutlarınız: ${link.pcCommands.join(', ')}'),
         ],
       ];
 

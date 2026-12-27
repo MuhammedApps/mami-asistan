@@ -5,11 +5,14 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
+import 'screens/camera.dart';
 import 'services/capture.dart';
 import 'services/link.dart';
 import 'services/notifications.dart';
+import 'services/permissions.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
+import 'services/wake.dart';
 
 enum Section {
   chat('Sohbet', Icons.chat_bubble_outline),
@@ -27,6 +30,12 @@ enum Section {
   final IconData icon;
 }
 
+Map<String, String> screenOptions(List<Monitor> monitors) => {
+      'all': 'Tüm ekranlar',
+      for (final m in monitors) m.name: m.label,
+      'region': 'Alanı fareyle seç',
+    };
+
 /// Arayüzün tek durum nesnesi. Servisler dışarıdan verilir (test edilebilir).
 class AppState extends ChangeNotifier {
   AppState({
@@ -36,10 +45,85 @@ class AppState extends ChangeNotifier {
     required this.captures,
     required this.voice,
     this.link,
+    this.wake,
   }) {
-    controller.onChange = notifyListeners;
-    link?.addListener(notifyListeners);
+    controller.onChange = _changed;
+    link?.addListener(_changed);
     link?.onMessage = toast;
+    link?.onReply = _pcReply;
+    wake?.onWake = _woke;
+    wake?.onChange = notifyListeners;
+  }
+
+  final WakeListener? wake;
+
+  void _changed() {
+    // Uygulama konuşurken veya kendi mikrofonunu kullanırken uyandırma durur.
+    wake?.pause(micActive || controller.state == AssistantState.speaking);
+    refreshKeyIfChanged();
+    notifyListeners();
+  }
+
+  bool _checkingKey = false;
+
+  /// Eşleşen cihazdan anahtar geldiyse arayüz güncellensin.
+  Future<void> refreshKeyIfChanged() async {
+    if (_checkingKey) return;
+    _checkingKey = true;
+    final has = (await keys.read()).isNotEmpty;
+    _checkingKey = false;
+    if (has != hasKey) {
+      hasKey = has;
+      if (has) controller.warning = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _say(String text) async {
+    if (!settings.speakReplies || micActive) return;
+    controller.setState(AssistantState.speaking);
+    await wake?.pause(true);
+    try {
+      await controller.speaker.speak(speakable(text));
+    } catch (_) {}
+    if (controller.state == AssistantState.speaking) {
+      controller.setState(AssistantState.idle);
+    }
+  }
+
+  Future<void> _woke(String command) async {
+    if (micActive) return;
+    if (command.isEmpty) {
+      section = Section.chat;
+      notifyListeners();
+      await _say('Efendim');
+      wake?.detector.arm();
+    } else {
+      await send(command);
+    }
+  }
+
+  Future<void> _pcReply(String reply) async {
+    toast('Bilgisayar: $reply');
+    controller.current?.messages.add(ChatMessage(
+        role: Role.assistant,
+        text: 'Bilgisayar: $reply',
+        time: controller.now()));
+    await stores.chats.save();
+    notifyListeners();
+    await _say(reply);
+  }
+
+  /// Ayara göre uyandırma dinlemesini başlatır veya durdurur.
+  Future<void> applyWake() async {
+    final w = wake;
+    if (w == null) return;
+    if (settings.wakeEnabled &&
+        (await permissionStatus())['microphone'] == true) {
+      await w.start(settings.wakeWord);
+    } else {
+      await w.stop();
+    }
   }
 
   final AssistantController controller;
@@ -78,6 +162,7 @@ class AppState extends ChangeNotifier {
     refreshKey();
     _checkStatus();
     _checkReminders();
+    applyWake();
     _timers
       ..add(Timer.periodic(const Duration(seconds: 30), (_) => _checkStatus()))
       ..add(Timer.periodic(
@@ -147,9 +232,14 @@ class AppState extends ChangeNotifier {
       return;
     }
     controller.stop();
+    if (!Platform.isAndroid && !settings.allowMic) {
+      toast('Mikrofon izni kapalı (Ayarlar > İzinler).');
+      return;
+    }
     section = Section.chat;
     micActive = true;
     partial = '';
+    await wake?.pause(true);
     controller.setState(AssistantState.listening);
     var heard = '';
     try {
@@ -163,6 +253,7 @@ class AppState extends ChangeNotifier {
     final stopped = controller.state != AssistantState.listening;
     micActive = false;
     partial = '';
+    wake?.pause(controller.state == AssistantState.speaking);
     if (!stopped) controller.setState(AssistantState.idle);
     notifyListeners();
     if (!stopped && heard.trim().isNotEmpty) await send(heard);
@@ -187,13 +278,43 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> attachFile() => _attach(captures.pickFile);
-  Future<void> takePhoto() => _attach(captures.takePhoto);
-  Future<void> screenshot() {
-    if (Platform.isLinux) {
-      toast('3 saniye içinde ekran görüntüsü alınacak…',
-          duration: const Duration(seconds: 3));
+  Future<void> takePhoto() async {
+    if (!Platform.isAndroid && !settings.allowCamera) {
+      toast('Kamera izni kapalı (Ayarlar > İzinler).');
+      return;
     }
-    return _attach(captures.screenshot);
+    await _attach(() async => navigatorKey.currentState?.push<Attachment>(
+        MaterialPageRoute(builder: (_) => CameraScreen(captures))));
+  }
+
+  Future<void> screenshot() async {
+    if (!Platform.isLinux) return _attach(captures.screenshot);
+    if (!settings.allowScreen) {
+      toast('Ekran izni kapalı (Ayarlar > İzinler).');
+      return;
+    }
+    var target = settings.screenTarget;
+    if (target.isEmpty) {
+      final monitors = await captures.monitors();
+      final context = navigatorKey.currentContext;
+      if (context == null || !context.mounted) return;
+      final choice = await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+                title: const Text('Hangi ekran analiz edilsin?'),
+                children: [
+                  for (final option in screenOptions(monitors).entries)
+                    SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, option.key),
+                        child: Text(option.value)),
+                ],
+              ));
+      if (choice == null) return;
+      target = choice;
+    }
+    toast('3 saniye içinde ekran görüntüsü alınacak…',
+        duration: const Duration(seconds: 3));
+    await _attach(() => captures.screenshot(target: target));
   }
 
   void askAbout(Attachment a) {
