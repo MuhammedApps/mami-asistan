@@ -62,7 +62,6 @@ class LinuxSpeechEngine implements SpeechEngine {
   String get _model => bundlePath('data/models/model-tr');
 
   SendPort? _worker;
-  Isolate? _isolate;
   ReceivePort? _port;
   Process? _record;
   bool _paused = false;
@@ -92,8 +91,7 @@ class LinuxSpeechEngine implements SpeechEngine {
         if (!ready.isCompleted) ready.complete(false);
         if (_running) _controller.add((type: type, value: value));
       });
-      _isolate = await Isolate.spawn(
-          _recognize, (port.sendPort, _library, _model));
+      await Isolate.spawn(_recognize, (port.sendPort, _library, _model));
       if (!await ready.future) {
         await stop();
         return;
@@ -152,7 +150,6 @@ class LinuxSpeechEngine implements SpeechEngine {
     _stopRecording();
     _worker?.send(null);
     _worker = null;
-    _isolate = null;
     _port?.close();
     _port = null;
     _controller.add((type: 'state', value: 'stopped'));
