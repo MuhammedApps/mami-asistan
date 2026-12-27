@@ -9,6 +9,7 @@ import '../app_state.dart';
 import '../services/capture.dart';
 import '../theme.dart';
 import '../widgets/background.dart';
+import '../widgets/key_link.dart';
 import '../widgets/orb.dart';
 
 /// Ana ekran: küre, durum, düğmeler ve sohbet.
@@ -35,6 +36,7 @@ class ChatScreen extends StatelessWidget {
             !compact || app.showInput || messages.isNotEmpty || app.pending != null;
         return Column(children: [
           if (app.controller.warning != null) const _Warning(),
+          if (app.hasKey == false && !keyboardOpen) const _KeyHint(),
           if (messages.isEmpty) ...[
             if (!tight) ...[
               const SizedBox(height: 18),
@@ -72,6 +74,26 @@ class ChatScreen extends StatelessWidget {
       }),
     );
   }
+}
+
+/// Anahtar girilmemişken gösterilir.
+class _KeyHint extends StatelessWidget {
+  const _KeyHint();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+        child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              const ApiKeyLink(),
+              OutlinedButton(
+                  onPressed: () => AppScope.of(context).go(Section.settings),
+                  child: const Text('Anahtarı gir')),
+            ]),
+      );
 }
 
 class _Warning extends StatelessWidget {

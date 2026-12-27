@@ -65,8 +65,17 @@ class AppState extends ChangeNotifier {
 
   Stores get stores => controller.stores;
 
+  /// null: henüz bilinmiyor.
+  bool? hasKey;
+
+  Future<void> refreshKey() async {
+    hasKey = (await keys.read()).isNotEmpty;
+    notifyListeners();
+  }
+
   /// Açılışta çağrılır; testlerde çağrılmaz.
   void startBackgroundChecks() {
+    refreshKey();
     _checkStatus();
     _checkReminders();
     _timers

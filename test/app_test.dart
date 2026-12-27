@@ -100,4 +100,13 @@ void main() {
     expect(tester.takeException(), isNull);
     expect((app.voice as dynamic).listens, 1);
   });
+
+  testWidgets('anahtar yokken alma bağlantısı görünür', (tester) async {
+    await app.refreshKey();
+    for (final size in const [Size(360, 740), Size(1366, 768)]) {
+      await open(tester, size);
+      expect(find.text('Ücretsiz API anahtarı al'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

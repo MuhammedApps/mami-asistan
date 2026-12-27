@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../services/settings.dart';
 import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/key_link.dart';
 import 'lists.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -53,6 +53,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _saveKey(AppState app) async {
     if (_key.text.trim().isEmpty) return;
     await app.keys.write(_key.text);
+    await app.refreshKey();
     _key.clear();
     setState(() {
       _hasKey = true;
@@ -103,6 +104,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       block('AI SERVİSİ — GEMINI (ÜCRETSİZ KATMAN)', [
         Text(_hasKey ? 'Kayıtlı anahtar var.' : 'Anahtar girilmemiş.'),
         const SizedBox(height: 8),
+        const ApiKeyLink(),
+        const SizedBox(height: 6),
+        const Text(
+            'Google hesabınızla giriş yapın, "Create API key" düğmesine basın, '
+            'anahtarı kopyalayıp aşağıya yapıştırın.',
+            style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+        const SelectableText(apiKeyUrl,
+            style: TextStyle(color: MamiColors.cyan, fontSize: 12)),
+        const SizedBox(height: 8),
         TextField(
           controller: _key,
           obscureText: true,
@@ -122,6 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: _hasKey
                   ? () async {
                       await app.keys.write('');
+                      await app.refreshKey();
                       setState(() {
                         _hasKey = false;
                         _status = 'Anahtar silindi.';
@@ -129,11 +140,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }
                   : null,
               child: const Text('Anahtarı sil')),
-          TextButton(
-              onPressed: () => launchUrl(
-                  Uri.parse('https://aistudio.google.com/apikey'),
-                  mode: LaunchMode.externalApplication),
-              child: const Text('Anahtar al')),
         ]),
         if (_status != null) Text(_status!),
         const SizedBox(height: 10),
