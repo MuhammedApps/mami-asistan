@@ -65,7 +65,8 @@ class Harness {
   static Future<Harness> create(
       {List<http.StreamedResponse Function()> replies = const [],
       String key = 'test-key',
-      DateTime? now}) async {
+      DateTime? now,
+      bool webSearch = false}) async {
     final dir = await Directory.systemTemp.createTemp('mami');
     final stores = Stores(dir);
     await stores.load();
@@ -106,6 +107,7 @@ class Harness {
       speaker: speaker,
       device: device,
       scheduler: scheduler,
+      webSearch: () => webSearch,
       confirm: (_) async => h.approve,
       clock: () => now ?? DateTime(2026, 12, 25, 23, 30),
     );

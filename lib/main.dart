@@ -75,6 +75,7 @@ Future<AppState> createState(Directory dir) async {
     model: () => settings.model,
     speaker: speaker,
     fast: () => settings.fastReplies,
+    webSearch: () => settings.webSearch,
     device: android ? AndroidDevice() : LinuxDevice(),
     scheduler: android ? AndroidScheduler() : LinuxScheduler(),
     confirm: (_) async => false,

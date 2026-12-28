@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.3.1)
+## Doğrulama (28 Aralık 2026, sürüm 1.4.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -56,15 +56,17 @@ Bilgisayarın IP adresi değişirse telefon aynı ağda onu arayıp bulur. Conne
 
 ## Yanıt hızı
 
-Varsayılan model Gemini 3.5 Flash-Lite'tır (en az düşünme). Yanıt cümle cümle
+Varsayılan model Gemini 3.5 Flash-Lite'tır (en az düşünme). Yanıtlar istenmedikçe kısadır. Yanıt cümle cümle
 okunur. Sunucu yoğunsa (5xx) başka ücretsiz modelle kendiliğinden yeniden
 denenir. Saat, tarih, görev, selamlaşma gibi komutlar internetsiz ve anında
 yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna bağlıdır.
 
 ## Bilinen sınırlar
 
-- "İnternet araştırması" yalnızca Vikipedi ve DuckDuckGo anlık yanıtlarıdır;
-  genel web araması değildir.
+- "İnternet araştırması" Vikipedi, DuckDuckGo anlık yanıtları ve güncel
+  sorularda Google Haberler **başlıklarıdır**; genel web araması değildir,
+  haber metinleri okunmaz, hava durumu gibi anlık veriler gelmeyebilir.
+  Bilgi sorularında sorunuz bu servislere gönderilir (Ayarlar'dan kapatılır).
 - Kendi motoru kapatılırsa sesli giriş internet isteyebilir.
 - İnternetsiz çalışanlar: komutlar, görevler, notlar, hafıza, hatırlatıcılar,
   geçmiş, yüklü sesle okuma. Serbest sohbet ve dosya analizi internet ister.

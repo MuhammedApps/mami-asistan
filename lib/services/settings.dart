@@ -21,6 +21,7 @@ class Settings {
   /// Android ses adı; boşsa sistemin Türkçe sesi.
   String voiceName = '';
   bool fastReplies = true;
+  bool webSearch = true;
   bool linkEnabled = false;
   AnimationLevel animation = AnimationLevel.full;
   bool lightTheme = false;
@@ -62,6 +63,7 @@ class Settings {
       speechPitch = (j['speechPitch'] as num? ?? defaultPitch).toDouble();
       voiceName = j['voiceName'] as String? ?? '';
       fastReplies = j['fastReplies'] as bool? ?? true;
+      webSearch = j['webSearch'] as bool? ?? true;
       linkEnabled = j['linkEnabled'] as bool? ?? false;
       animation = AnimationLevel.values.asNameMap()[j['animation']] ??
           AnimationLevel.full;
@@ -91,6 +93,7 @@ class Settings {
       'speechPitch': speechPitch,
       'voiceName': voiceName,
       'fastReplies': fastReplies,
+      'webSearch': webSearch,
       'linkEnabled': linkEnabled,
       'lightTheme': lightTheme,
       'wakeEnabled': wakeEnabled,

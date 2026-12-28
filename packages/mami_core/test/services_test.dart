@@ -179,4 +179,40 @@ void main() {
     }
     expect(parseCommand('merhaba de Ahmet\'e', DateTime(2027)), isNull);
   });
+
+  test('hangi soruların internete sorulacağı', () {
+    for (final t in [
+      'Ankara\'nın nüfusu kaç kişi',
+      'Atatürk kimdir',
+      'bugünkü dolar kuru',
+      'son dakika haberleri',
+      'internette kuantum bilgisayarı araştır'
+    ]) {
+      expect(needsResearch(t), isTrue, reason: t);
+    }
+    for (final t in [
+      'bana bir şiir yaz',
+      'benim görevlerim neler',
+      'adım nedir',
+      'sen kimsin',
+      'teşekkür ederim'
+    ]) {
+      expect(needsResearch(t), isFalse, reason: t);
+    }
+    expect(searchQuery('Lütfen internette Mars hakkında bilgi ver'), 'mars');
+  });
+
+  test('güncel soruda haber başlıkları kaynak olur', () async {
+    final r = ResearchService(
+        client: MockClient((q) async => q.url.host == 'news.google.com'
+            ? http.Response.bytes(
+                utf8.encode('<rss><item><title>Dolar &amp; euro</title>'
+                    '<link>https://ornek.com/1</link>'
+                    '<pubDate>Mon, 28 Dec 2026</pubDate></item></rss>'),
+                200)
+            : http.Response('{}', 200)));
+    final found = await r.search('dolar kuru');
+    expect(found.single.source.title, 'Dolar & euro');
+    expect(found.single.summary, contains('28 Dec 2026'));
+  });
 }

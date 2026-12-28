@@ -78,7 +78,7 @@ class AndroidVoiceInput implements VoiceInput {
       listenOptions: SpeechListenOptions(
         localeId: 'tr_TR',
         listenFor: const Duration(seconds: 60),
-        pauseFor: const Duration(seconds: 3),
+        pauseFor: const Duration(milliseconds: 1500),
       ),
     );
     return done.future.timeout(const Duration(seconds: 70), onTimeout: () {
@@ -135,8 +135,8 @@ class LinuxVoiceInput implements VoiceInput {
         silentBytes += chunk.length;
       }
       const second = rate * 2;
-      // Konuşmadan sonra 1,8 sn sessizlik, hiç konuşma yoksa 8 sn, en çok 60 sn.
-      if ((spoke && silentBytes > second * 1.8) ||
+      // Konuşmadan sonra 1,1 sn sessizlik, hiç konuşma yoksa 8 sn, en çok 60 sn.
+      if ((spoke && silentBytes > second * 1.1) ||
           (!spoke && pcm.length > second * 8) ||
           pcm.length > second * 60) {
         process.kill();

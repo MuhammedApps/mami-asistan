@@ -30,6 +30,15 @@ void main() {
     expect(contents, hasLength(1));
   });
 
+  test('bilgi sorusunda arama tek model isteğine eklenir', () async {
+    h = await Harness.create(replies: [
+      () => sse([{'text': 'Ankara.'}])
+    ], webSearch: true);
+    await h.controller.send('Türkiye\'nin başkenti neresi, nerede?');
+    expect(h.requests, hasLength(1));
+    expect(jsonEncode(h.requests.single), contains('İnternetten bulunanlar'));
+  });
+
   test('yazılı yanıt ve sesli okuma', () async {
     h = await Harness.create(replies: [
       () => sse([{'text': '**Merhaba**, '}, {'text': 'nasılsın?'}])

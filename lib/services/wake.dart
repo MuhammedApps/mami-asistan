@@ -49,9 +49,11 @@ class WakeListener {
     switch (e.type) {
       case 'partial':
         if (_dictation != null) {
+          // Aynı ara metin yinelenirse konuşma bitmiş demektir.
+          if (e.value == _partial) return;
           _partial = e.value;
           _onPartial?.call(e.value);
-          _arm(const Duration(seconds: 6));
+          _arm(const Duration(milliseconds: 1500));
         }
       case 'text':
         if (_dictation != null) {

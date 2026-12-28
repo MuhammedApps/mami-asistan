@@ -174,6 +174,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            title: const Text('İnternet araştırması'),
+            subtitle: const Text(
+                'Güncel ve bilgi sorularında sorunuz Vikipedi, DuckDuckGo ve '
+                'Google Haberler\'de aranır.'),
+            value: s.webSearch,
+            onChanged: (v) => _change(app, (s) => s.webSearch = v)),
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             title: const Text('Hızlı yanıt'),
             subtitle: const Text('Model daha kısa düşünür'),
             value: s.fastReplies,
