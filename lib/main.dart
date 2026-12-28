@@ -34,6 +34,8 @@ Future<void> main() async {
         .addPostFrameCallback((_) => unawaited(askDesktopPermissions(state)));
   }
   unawaited(state.link?.restore());
+  final speaker = state.controller.speaker;
+  if (speaker is OwnSpeaker) unawaited(speaker.warmUp());
 }
 
 Future<AppState> createState(Directory dir) async {

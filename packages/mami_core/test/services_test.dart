@@ -134,4 +134,49 @@ void main() {
     expect(bodies[0], contains('thinkingLevel'));
     expect(bodies[1], isNot(contains('thinkingLevel')));
   });
+
+  test('yoğun sunucuda (503) yedek modelle yanıt alınır', () async {
+    final tried = <String>[];
+    final c = GeminiClient(
+        retryDelay: Duration.zero,
+        clientFactory: () => MockClient((r) async {
+              tried.add(r.url.pathSegments.last.split(':').first);
+              return tried.length < 3
+                  ? http.Response('{"error":{"message":"overloaded"}}', 503)
+                  : http.Response(
+                      'data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}\n\n',
+                      200);
+            }));
+    final parts = await c.stream(
+        apiKey: 'k',
+        model: 'gemini-3.8-flash',
+        contents: const []).toList();
+    expect(parts.single['text'], 'ok');
+    expect(tried,
+        ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  });
+
+  test('tüm modeller yoğunsa hata bir kez bildirilir', () async {
+    var calls = 0;
+    final c = GeminiClient(
+        retryDelay: Duration.zero,
+        clientFactory: () => MockClient((r) async {
+              calls++;
+              return http.Response('{}', 503);
+            }));
+    await expectLater(
+        c.stream(apiKey: 'k', model: geminiDefaultModel, contents: const [])
+            .toList(),
+        throwsA(isA<GeminiException>()
+            .having((e) => e.kind, 'tür', GeminiErrorKind.server)));
+    expect(calls, 4);
+  });
+
+  test('selamlaşma internetsiz ve anında yanıtlanır', () {
+    for (final t in ['Merhaba', 'sesim geliyor', 'Nasılsın?', 'teşekkürler']) {
+      expect(parseCommand(t, DateTime(2027)), isA<SmallTalkCommand>(),
+          reason: t);
+    }
+    expect(parseCommand('merhaba de Ahmet\'e', DateTime(2027)), isNull);
+  });
 }

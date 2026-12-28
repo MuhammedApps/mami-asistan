@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 /// Ücretsiz katmanda sunulan varsayılan modeller. Ayarlardan değiştirilebilir.
-const geminiDefaultModel = 'gemini-3.8-flash';
+/// En az "düşünen" ve en hızlı yanıt veren model varsayılandır.
+const geminiDefaultModel = 'gemini-3.5-flash-lite';
 const geminiSuggestedModels = [
-  'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
   'gemini-flash-latest',
 ];
 
@@ -31,21 +34,33 @@ class GeminiClient {
     http.Client Function()? clientFactory,
     this.baseUrl = 'https://generativelanguage.googleapis.com/v1beta',
     this.timeout = const Duration(seconds: 90),
-  }) : _factory = clientFactory ?? http.Client.new;
+    this.retryDelay = const Duration(milliseconds: 800),
+  }) : _factory = clientFactory ?? _keepAlive;
+
+  /// Bağlantı açık tutulur; her mesajda yeniden TLS el sıkışması yapılmaz.
+  static http.Client _keepAlive() =>
+      IOClient(HttpClient()..idleTimeout = const Duration(minutes: 3));
+
+  /// Sunucu yoğunsa tüm modeller denendikten sonra beklenen süre.
+  final Duration retryDelay;
+  http.Client? _client;
+  int _running = 0;
 
   final http.Client Function() _factory;
   final String baseUrl;
   final Duration timeout;
-  final Set<http.Client> _active = {};
   int _epoch = 0;
 
   /// Süren tüm istekleri keser.
   void cancel() {
     _epoch++;
-    for (final c in _active.toList()) {
-      c.close();
-    }
-    _active.clear();
+    // Boştaki bağlantı korunur; yalnızca süren istek varsa kesilir.
+    if (_running > 0) _drop();
+  }
+
+  void _drop() {
+    _client?.close();
+    _client = null;
   }
 
   static String _cleanModel(String model) {
@@ -60,6 +75,16 @@ class GeminiClient {
   Map<String, String> _headers(String key) =>
       {'x-goog-api-key': key, 'content-type': 'application/json'};
 
+  /// Seçili model yoğunsa (5xx) sırayla denenecek ücretsiz modeller.
+  static List<String> fallbackChain(String model) => <String>{
+        model,
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3.8-flash',
+      }.toList();
+
+  /// Yanıtı akıtır. Sunucu yoğunsa başka modelle, bağlantı koptuysa yeni
+  /// bağlantıyla kendiliğinden yeniden dener; yanıt başladıktan sonra denemez.
   Stream<Part> stream({
     required String apiKey,
     required String model,
@@ -72,16 +97,61 @@ class GeminiClient {
       throw GeminiException(GeminiErrorKind.noKey,
           'Gemini API anahtarı girilmemiş. Ayarlar ekranından ekleyin.');
     }
-    // Hafif modellerin varsayılanı zaten en hızlısıdır.
+    final epoch = _epoch;
+    final chain = fallbackChain(_cleanModel(model));
+    final attempts = [...chain, chain.first];
+    GeminiException? failure;
+    var reconnected = false;
+    for (var i = 0; i < attempts.length; i++) {
+      if (i == chain.length) await Future<void>.delayed(retryDelay);
+      if (epoch != _epoch) return;
+      var received = false;
+      try {
+        await for (final part in _once(
+            apiKey, attempts[i], contents, system, tools, thinkingLevel)) {
+          received = true;
+          yield part;
+        }
+        return;
+      } on GeminiException catch (e) {
+        if (epoch != _epoch) return;
+        if (received) rethrow;
+        if (e.kind == GeminiErrorKind.network && !reconnected) {
+          reconnected = true;
+          _drop();
+          i--;
+          continue;
+        }
+        // Yedek model bu anahtarda yoksa atlanır, asıl hata korunur.
+        final missingSpare =
+            e.kind == GeminiErrorKind.model && attempts[i] != chain.first;
+        if (e.kind != GeminiErrorKind.server && !missingSpare) {
+          // Yedekte kota dolduysa kullanıcıya asıl neden söylenir.
+          if (attempts[i] != chain.first && failure != null) continue;
+          rethrow;
+        }
+        if (!missingSpare) failure = e;
+      }
+    }
+    throw failure!;
+  }
+
+  Stream<Part> _once(
+    String apiKey,
+    String model,
+    List<Map<String, dynamic>> contents,
+    String? system,
+    List<Map<String, dynamic>>? tools,
+    String? thinkingLevel,
+  ) async* {
+    // Hafif modellerin varsayılanı zaten en az düşünmedir.
     final level = model.contains('lite') ? null : thinkingLevel;
     final epoch = _epoch;
-    final client = _factory();
-    _active.add(client);
+    final client = _client ??= _factory();
+    _running++;
     try {
-      final request = http.Request(
-          'POST',
-          Uri.parse(
-              '$baseUrl/models/${_cleanModel(model)}:streamGenerateContent?alt=sse'))
+      final request = http.Request('POST',
+          Uri.parse('$baseUrl/models/$model:streamGenerateContent?alt=sse'))
         ..headers.addAll(_headers(apiKey.trim()))
         ..body = jsonEncode({
           'contents': contents,
@@ -107,12 +177,7 @@ class GeminiClient {
         if (level != null &&
             response.statusCode == 400 &&
             body.toLowerCase().contains('thinking')) {
-          yield* stream(
-              apiKey: apiKey,
-              model: model,
-              contents: contents,
-              system: system,
-              tools: tools);
+          yield* _once(apiKey, model, contents, system, tools, null);
           return;
         }
         throw errorFrom(response.statusCode, body);
@@ -149,8 +214,7 @@ class GeminiClient {
       throw GeminiException(GeminiErrorKind.network,
           'Gemini sunucusuna ulaşılamadı. İnternet bağlantınızı kontrol edin.');
     } finally {
-      client.close();
-      _active.remove(client);
+      _running--;
     }
   }
 

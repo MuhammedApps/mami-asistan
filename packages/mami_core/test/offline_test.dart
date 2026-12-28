@@ -64,7 +64,7 @@ void main() {
   });
 
   test('normal sorular komut sayılmaz', () {
-    for (final s in ['Yapay zeka nedir?', 'Merhaba', 'Bana bir şiir yaz']) {
+    for (final s in ['Yapay zeka nedir?', 'Merhaba dünya programı yaz', 'Bana bir şiir yaz']) {
       expect(parseCommand(s, now), isNull, reason: s);
     }
   });

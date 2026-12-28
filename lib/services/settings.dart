@@ -53,6 +53,10 @@ class Settings {
       final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       userName = j['userName'] as String? ?? '';
       model = j['model'] as String? ?? geminiDefaultModel;
+      // Eski varsayılanı kullananlar bir kez hızlı modele geçirilir.
+      if (j['speedVersion'] == null && model == 'gemini-3.8-flash') {
+        model = geminiDefaultModel;
+      }
       speakReplies = j['speakReplies'] as bool? ?? true;
       speechRate = (j['speechRate'] as num? ?? 1).toDouble();
       speechPitch = (j['speechPitch'] as num? ?? defaultPitch).toDouble();
@@ -80,6 +84,7 @@ class Settings {
     await file?.writeAsString(jsonEncode({
       'userName': userName,
       'model': model,
+      'speedVersion': 1,
       'speakReplies': speakReplies,
       'speechRate': speechRate,
       'animation': animation.name,

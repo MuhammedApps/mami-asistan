@@ -67,6 +67,11 @@ class OwnSpeaker implements Speaker {
   /// Son hata (Ayarlar'da gösterilir).
   String? error;
 
+  /// Ses modeli açılışta yüklenir; ilk yanıt beklemez.
+  Future<void> warmUp() async {
+    if (useOwn()) await (_worker ??= _start());
+  }
+
   Future<SendPort?> _start() async {
     try {
       final String directory;

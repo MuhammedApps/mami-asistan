@@ -6,6 +6,19 @@ sealed class Command {
   const Command();
 }
 
+/// Selamlaşma gibi kalıplar modele gitmeden anında yanıtlanır.
+class SmallTalkCommand extends Command {
+  const SmallTalkCommand(this.answer);
+  final String answer;
+}
+
+const _smallTalk = {
+  r'(merhaba|selam|selamlar)( mami)?': 'Merhaba, size nasıl yardımcı olabilirim?',
+  r'(mami )?nasılsın( mami)?': 'İyiyim, teşekkür ederim. Siz nasılsınız?',
+  r'(sesim geliyor( mu)?|(beni|sesimi) duyuyor musun)': 'Evet, sizi duyuyorum.',
+  r'(teşekkürler|teşekkür ederim|sağ ol|sağol)( mami)?': 'Rica ederim.',
+};
+
 class TimeCommand extends Command {
   const TimeCommand();
 }
@@ -62,6 +75,11 @@ Command? parseCommand(String input, DateTime now) {
   if (text.isEmpty) return null;
   final low = trLower(text).replaceAll(RegExp(r'[?.!]+$'), '').trim();
 
+  for (final e in _smallTalk.entries) {
+    if (RegExp('^(?:${e.key})\$').hasMatch(low)) {
+      return SmallTalkCommand(e.value);
+    }
+  }
   if (RegExp(r'^(şu an )?saat (kaç|kaç oldu)$').hasMatch(low)) {
     return const TimeCommand();
   }

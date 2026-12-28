@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.3.0)
+## Doğrulama (28 Aralık 2026, sürüm 1.3.1)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -53,6 +53,13 @@ denenmedi**. Yalnızca aynı yerel ağda ve iki uygulama da açıkken çalışı
 API anahtarı ve sohbet geçmişi eşitlenir; silinen sohbet iki tarafta da silinir.
 Sohbete eklenen dosyaların kendisi aktarılmaz, yalnızca adı görünür.
 Bilgisayarın IP adresi değişirse telefon aynı ağda onu arayıp bulur. Connect uygulamasıyla uyumlu değildir.
+
+## Yanıt hızı
+
+Varsayılan model Gemini 3.5 Flash-Lite'tır (en az düşünme). Yanıt cümle cümle
+okunur. Sunucu yoğunsa (5xx) başka ücretsiz modelle kendiliğinden yeniden
+denenir. Saat, tarih, görev, selamlaşma gibi komutlar internetsiz ve anında
+yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna bağlıdır.
 
 ## Bilinen sınırlar
 

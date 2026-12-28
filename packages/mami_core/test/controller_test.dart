@@ -24,7 +24,7 @@ void main() {
 
   test('anahtar yoksa Türkçe uyarı; hata modele geri gönderilmez', () async {
     h = await Harness.create(key: '');
-    await h.controller.send('Merhaba');
+    await h.controller.send('Bir şey anlat');
     expect(h.lastReply, contains('API anahtarı girilmemiş'));
     final contents = await h.controller.buildContents(h.controller.current!);
     expect(contents, hasLength(1));
@@ -34,9 +34,20 @@ void main() {
     h = await Harness.create(replies: [
       () => sse([{'text': '**Merhaba**, '}, {'text': 'nasılsın?'}])
     ]);
-    await h.controller.send('Selam', speak: true);
+    await h.controller.send('Kendini tanıt', speak: true);
     expect(h.lastReply, '**Merhaba**, nasılsın?');
     expect(h.speaker.spoken, ['Merhaba, nasılsın?']);
+    expect(h.controller.state, AssistantState.idle);
+    expect(jsonEncode(h.requests.single), isNot(contains('test-key')));
+  });
+
+  test('yanıt cümle cümle okunur, bitmesi beklenmez', () async {
+    h = await Harness.create(replies: [
+      () => sse([{'text': 'Bir. İki'}, {'text': ' üç.'}])
+    ]);
+    await h.controller.send('Kendini tanıt', speak: true);
+    expect(h.lastReply, 'Bir. İki üç.');
+    expect(h.speaker.spoken, ['Bir.', 'İki üç.']);
     expect(h.controller.state, AssistantState.idle);
     expect(jsonEncode(h.requests.single), isNot(contains('test-key')));
   });
@@ -54,7 +65,7 @@ void main() {
           }))),
           429)
     ]);
-    await h.controller.send('Selam');
+    await h.controller.send('Bir şey anlat');
     expect(h.lastReply, contains('37 saniye'));
     expect(h.lastReply, contains('ücretli plana otomatik geçmez'));
     expect(h.controller.warning, isNotNull);
