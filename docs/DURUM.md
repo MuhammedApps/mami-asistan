@@ -1,10 +1,10 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (27 Aralık 2026, sürüm 1.2.0)
+## Doğrulama (28 Aralık 2026, sürüm 1.3.0)
 
 | Kontrol | Sonuç |
 |---|---|
-| Çekirdek testleri (46) | **Geçti** |
+| Çekirdek testleri | **Geçti** |
 | Statik analiz | Hata yok (yalnızca bilgi notları) |
 | Arayüz testleri, APK, Linux ve Arch derlemesi | GitHub Actions'ta |
 | Gerçek telefonda / bilgisayarda deneme | **Yapılmadı** |
@@ -36,6 +36,9 @@ ama cihazda hiç çalışmadı.
 | Telefon kamerasını bilgisayarda izleme | gönderir | gösterir | Kare aktarımı testli, kamera denenmedi |
 | Telefondan sesli komut | gönderir | yürütür | Eşleştirme ve özel komut testli |
 | Ortak API anahtarı | ✔ | ✔ | Testli |
+| Ortak sohbet geçmişi | ✔ | ✔ | Testli (tek makinede) |
+| Geçmişin şifreli saklanması (AES-256-GCM) | Keystore | libsecret | Şifreleme testli, kasa denenmedi |
+| Açık / koyu tema | ✔ | ✔ | Arayüz testi; gözle kontrol edilmedi |
 | İzin ekranı | Sistem izinleri | Uygulama içi anahtarlar | Denenmedi |
 | Ekran görüntüsü analizi | Galeriden seçilir | Araçla alınır | Denenmedi |
 | Hatırlatıcılar | Sistem bildirimi | Yalnızca uygulama açıkken | Mantık testli, bildirim denenmedi |
@@ -47,7 +50,8 @@ QR kodla eşleşir. Görev, hatırlatıcı, not ve hafıza eşitlenir; metin ve 
 gönderilir; telefondan bilgisayarda onaylı işlem istenebilir. Bağlantı ve
 eşitleme mantığı tek bilgisayar üzerinde testli; **iki gerçek cihazla henüz
 denenmedi**. Yalnızca aynı yerel ağda ve iki uygulama da açıkken çalışır.
-API anahtarı eşitlenir; sohbet geçmişi eşitlenmez.
+API anahtarı ve sohbet geçmişi eşitlenir; silinen sohbet iki tarafta da silinir.
+Sohbete eklenen dosyaların kendisi aktarılmaz, yalnızca adı görünür.
 Bilgisayarın IP adresi değişirse telefon aynı ağda onu arayıp bulur. Connect uygulamasıyla uyumlu değildir.
 
 ## Bilinen sınırlar
@@ -60,10 +64,10 @@ Bilgisayarın IP adresi değişirse telefon aynı ağda onu arayıp bulur. Conne
 - Küre dinlerken gerçek ses düzeyiyle hareket eder; konuşurken Android'de
   kelime ritmiyle, Linux'ta benzetimle hareket eder.
 - Cihaz kontrolünde dosya taşıma/silme yoktur.
-- Referanstaki tema rengi ve "MAMI Sesi" seçenekleri yoktur (sahte ayar
-  konmadı). Yalnızca koyu tema ve sistem sesleri vardır.
+- Referanstaki tema rengi seçeneği yoktur; koyu ve açık tema vardır.
 - Yanıtlarda Markdown biçimlendirmesi çizilmez.
-- Sohbet ve dosyalar cihazda şifrelenmeden tutulur.
+- Sohbet geçmişi şifrelidir; görevler, notlar, hafıza ve dosyalar değildir.
+  Linux'ta güvenli kasa yoksa geçmiş diske kaydedilmez.
 - Kendi dinleme motoru küçük bir çevrimdışı modeldir; serbest konuşmada Google
   veya Gemini'den daha çok hata yapar (Ayarlar'dan değiştirilebilir).
 - Kendi sesi Piper "fahrettin" erkek sesidir (kaynak listelerde CC0 olarak

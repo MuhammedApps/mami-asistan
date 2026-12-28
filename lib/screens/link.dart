@@ -22,16 +22,16 @@ class LinkScreen extends StatelessWidget {
       return const MamiPage(title: 'Cihaz Eşleştirme', children: []);
     }
     return MamiPage(title: 'Cihaz Eşleştirme', children: [
-      const Text(
+      Text(
           'İki cihaz aynı Wi-Fi ağında olmalı. Görevler, hatırlatıcılar, notlar '
           've hafıza eşitlenir; metin ve dosya gönderilebilir. Bağlantı '
-          'uçtan uca şifrelidir. API anahtarı iki cihazda ortak olur; sohbet '
-          'geçmişi gönderilmez. Eşleşme siz iptal edene kadar sürer.',
+          'uçtan uca şifrelidir. API anahtarı ve sohbet geçmişi iki cihazda '
+          'ortak olur. Eşleşme siz iptal edene kadar sürer.',
           style: TextStyle(color: MamiColors.muted)),
       const SizedBox(height: 12),
       if (link.error != null)
         gap(Text(link.error!,
-            style: const TextStyle(color: MamiColors.orange))),
+            style: TextStyle(color: MamiColors.orange))),
       if (link.isHost) ..._host(context, app, link) else
         ..._phone(context, app, link),
     ]);
@@ -54,7 +54,7 @@ class LinkScreen extends StatelessWidget {
                   : 'Telefon son olarak ${trTime(link.lastSeen!)} saatinde bağlandı.',
               textAlign: TextAlign.center),
           if (!link.secret.persistent)
-            const Text(
+            Text(
                 'Güvenli kasa yok: eşleşme uygulama kapanınca unutulur. '
                 'gnome-keyring veya KWallet kurun.',
                 style: TextStyle(color: MamiColors.orange)),
@@ -88,7 +88,7 @@ class LinkScreen extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         const SectionTitle('TELEFONDAN SESLİ KOMUTLARIM'),
-        const Text(
+        Text(
             'Telefonda bu cümleyi söylediğinizde bu bilgisayarda komut çalışır. '
             'Örnek: "müziği durdur" → playerctl pause',
             style: TextStyle(color: MamiColors.muted, fontSize: 12)),
@@ -174,7 +174,7 @@ class LinkScreen extends StatelessWidget {
               },
               icon: const Icon(Icons.open_in_browser),
               label: const Text('Bilgisayarda adres aç')),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
                 'Sesle veya sohbette: "bilgisayarda youtube.com aç"',

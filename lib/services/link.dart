@@ -135,7 +135,7 @@ class LinkService extends ChangeNotifier {
           keys: keys,
           onFrame: _onFrame,
           onItem: (i) => unawaited(_receive(i)),
-          onSynced: () async => controller.onChange());
+          onSynced: () async => controller.historyChanged());
       final server = LinkServer(key, (r) async {
         final reply = await host.handle(r);
         notifyListeners();
@@ -244,7 +244,7 @@ class LinkService extends ChangeNotifier {
       return false;
     } finally {
       _syncing = false;
-      controller.onChange();
+      controller.historyChanged();
       notifyListeners();
     }
   }

@@ -133,7 +133,7 @@ class _StreamScreenState extends State<StreamScreen>
         body: Column(children: [
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(_status, style: const TextStyle(color: MamiColors.cyan)),
+            child: Text(_status, style: TextStyle(color: MamiColors.cyan)),
           ),
           Expanded(
               child: Center(

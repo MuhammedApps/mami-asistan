@@ -1,12 +1,52 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cryptography/cryptography.dart';
+
 import 'models.dart';
+
+/// Dosyayı AES-256-GCM ile şifreler. [key] base64url 32 bayt; güvenli kasa
+/// kullanılamıyorsa null döner ve dosyaya HİÇBİR ŞEY yazılmaz.
+class Vault {
+  Vault(this.key);
+  final Future<String?> Function() key;
+
+  static const _magic = [0x4d, 0x41, 0x4d, 0x49, 0x31]; // "MAMI1"
+  static final _aes = AesGcm.with256bits();
+
+  static bool isSealed(List<int> bytes) =>
+      bytes.length > _magic.length &&
+      List.generate(_magic.length, (i) => bytes[i] == _magic[i])
+          .every((ok) => ok);
+
+  Future<List<int>> seal(String text, String key) async {
+    final box = await _aes.encrypt(utf8.encode(text),
+        secretKey: SecretKey(base64Url.decode(key)));
+    return [..._magic, ...box.concatenation()];
+  }
+
+  Future<String> open(List<int> bytes, String key) async {
+    final clear = await _aes.decrypt(
+        SecretBox.fromConcatenation(bytes.sublist(_magic.length),
+            nonceLength: 12, macLength: 16),
+        secretKey: SecretKey(base64Url.decode(key)));
+    return utf8.decode(clear);
+  }
+}
 
 /// Cihazda tek bir JSON dosyasında tutulan liste. Yazma atomiktir
 /// (geçici dosya + yeniden adlandırma); bozuk dosya yedeklenir.
 class JsonList<T> {
-  JsonList(this.file, this._fromJson, this._toJson);
+  JsonList(this.file, this._fromJson, this._toJson, {this.vault});
+
+  /// Doluysa dosya şifreli tutulur.
+  final Vault? vault;
+
+  /// Şifreli dosyanın anahtarına ulaşılamadı: üzerine yazılmaz.
+  bool locked = false;
+
+  /// Güvenli kasa yoksa kayıtlar yalnızca bellekte kalır.
+  bool memoryOnly = false;
 
   final File file;
   final T Function(Map<String, dynamic>) _fromJson;
@@ -16,10 +56,24 @@ class JsonList<T> {
 
   Future<void> load() async {
     items.clear();
+    locked = false;
+    final secret = await vault?.key();
+    memoryOnly = vault != null && secret == null;
     if (!await file.exists()) return;
     try {
-      final data = jsonDecode(await file.readAsString()) as List;
+      final bytes = await file.readAsBytes();
+      final sealed = vault != null && Vault.isSealed(bytes);
+      if (sealed && secret == null) {
+        locked = true;
+        return;
+      }
+      final text = sealed
+          ? await vault!.open(bytes, secret!)
+          : utf8.decode(bytes);
+      final data = jsonDecode(text) as List;
       items.addAll(data.map((e) => _fromJson(e as Map<String, dynamic>)));
+      // Eski sürümün düz metin dosyası hemen şifrelenir.
+      if (vault != null && !sealed && secret != null) await save();
     } catch (_) {
       items.clear();
       await file.rename('${file.path}.bozuk');
@@ -30,18 +84,29 @@ class JsonList<T> {
   Future<void> save() {
     final text = jsonEncode([for (final i in items) _toJson(i)]);
     return _pending = _pending.catchError((_) {}).then((_) async {
+      List<int> bytes = utf8.encode(text);
+      final guard = vault;
+      if (guard != null) {
+        final secret = await guard.key();
+        if (locked || secret == null) return;
+        bytes = await guard.seal(text, secret);
+      }
       await file.parent.create(recursive: true);
       final tmp = File('${file.path}.tmp');
-      await tmp.writeAsString(text, flush: true);
+      await tmp.writeAsBytes(bytes, flush: true);
       await tmp.rename(file.path);
     });
   }
 }
 
 class Stores {
-  Stores(Directory dir)
+  /// [vault] verilirse sohbet geçmişi şifreli saklanır.
+  Stores(Directory dir, {Vault? vault})
       : chats = JsonList(File('${dir.path}/sohbetler.json'),
-            Conversation.fromJson, (c) => c.toJson()),
+            Conversation.fromJson, (c) => c.toJson(),
+            vault: vault),
+        deletedChats = JsonList(File('${dir.path}/silinen_sohbetler.json'),
+            (j) => j['id'] as String, (id) => {'id': id}),
         tasks = JsonList(
             File('${dir.path}/gorevler.json'), Task.fromJson, (t) => t.toJson()),
         reminders = JsonList(File('${dir.path}/hatirlaticilar.json'),
@@ -52,6 +117,7 @@ class Stores {
             CustomCommand.fromJson, (c) => c.toJson());
 
   final JsonList<Conversation> chats;
+  final JsonList<String> deletedChats;
   final JsonList<Task> tasks;
   final JsonList<Reminder> reminders;
   final JsonList<MemoryItem> memory;
@@ -60,6 +126,7 @@ class Stores {
   Future<void> load() async {
     await Future.wait([
       chats.load(),
+      deletedChats.load(),
       tasks.load(),
       reminders.load(),
       memory.load(),

@@ -70,14 +70,14 @@ class _ResearchScreenState extends State<ResearchScreen> {
                 onPressed: () => _search(app))),
       ),
       const SizedBox(height: 6),
-      const Text(
+      Text(
           'Kaynaklar: Vikipedi ve DuckDuckGo anlık yanıtları. Genel web '
           'araması değildir; güncel haberler eksik olabilir.',
           style: TextStyle(color: MamiColors.muted, fontSize: 12)),
       const SizedBox(height: 12),
       if (loading) const LinearProgressIndicator(),
       if (error != null)
-        Text(error!, style: const TextStyle(color: MamiColors.orange)),
+        Text(error!, style: TextStyle(color: MamiColors.orange)),
       if (results != null && results!.isEmpty && !loading)
         emptyNote('Sonuç bulunamadı.'),
       if (results != null && results!.isNotEmpty) ...[
@@ -95,7 +95,7 @@ class _ResearchScreenState extends State<ResearchScreen> {
                 onTap: () => launchUrl(Uri.parse(r.source.url),
                     mode: LaunchMode.externalApplication),
                 child: Text(r.source.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: MamiColors.cyan, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(height: 4),
@@ -157,7 +157,7 @@ class _PdfScreenState extends State<PdfScreen> {
           icon: const Icon(Icons.picture_as_pdf),
           label: Text(doc == null ? 'Belge seç' : 'Başka belge seç')),
       const SizedBox(height: 8),
-      const Text(
+      Text(
           'PDF, DOCX, TXT, MD, CSV (en çok 14 MB). Analiz için belge Gemini\'ye '
           'gönderilir.',
           style: TextStyle(color: MamiColors.muted, fontSize: 12)),
@@ -170,7 +170,7 @@ class _PdfScreenState extends State<PdfScreen> {
               padding: EdgeInsets.zero,
               child: ListTile(
                   leading:
-                      const Icon(Icons.picture_as_pdf, color: MamiColors.red),
+                      Icon(Icons.picture_as_pdf, color: MamiColors.red),
                   title: Text(doc.name)),
             ),
             TabBar(tabs: [for (final k in _prompts.keys) Tab(text: k)]),
@@ -234,7 +234,7 @@ class DeviceScreen extends StatelessWidget {
     }
 
     return MamiPage(title: 'Cihaz Kontrolü', children: [
-      const Text('Her işlemden önce onayınız istenir.',
+      Text('Her işlemden önce onayınız istenir.',
           style: TextStyle(color: MamiColors.muted)),
       const SizedBox(height: 12),
       tile(ActionType.openApp, Icons.apps, 'Uygulama aç',
@@ -254,7 +254,7 @@ class DeviceScreen extends StatelessWidget {
       gap(Panel(
         padding: EdgeInsets.zero,
         child: ListTile(
-            leading: const Icon(Icons.screenshot_monitor, color: MamiColors.cyan),
+            leading: Icon(Icons.screenshot_monitor, color: MamiColors.cyan),
             title: const Text('Ekran görüntüsünü analiz et'),
             onTap: app.screenshot),
       )),

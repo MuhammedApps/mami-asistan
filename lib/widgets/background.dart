@@ -29,10 +29,10 @@ class _SkyPainter extends CustomPainter {
     canvas.drawRect(
         rect,
         Paint()
-          ..shader = const LinearGradient(
+          ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [MamiColors.background, Color(0xFF0A1A38), Color(0xFF050B1A)],
+            colors: [MamiColors.background, MamiColors.skyMiddle, MamiColors.skyBottom],
             stops: [0, 0.62, 1],
           ).createShader(rect));
 
@@ -42,7 +42,7 @@ class _SkyPainter extends CustomPainter {
       final p = Offset(random.nextDouble() * size.width,
           random.nextDouble() * size.height * 0.75);
       final big = i % 17 == 0;
-      star.color = const Color(0xFF9BD8FF)
+      star.color = MamiColors.star
           .withValues(alpha: 0.25 + random.nextDouble() * 0.6);
       canvas.drawCircle(p, big ? 1.8 : 0.8, star);
     }
@@ -63,8 +63,8 @@ class _SkyPainter extends CustomPainter {
       canvas.drawPath(path, Paint()..color = color);
     }
 
-    ridge(0.66, 0.09, const Color(0xFF0C1C3C), 3);
-    ridge(0.70, 0.06, const Color(0xFF07122A), 11);
+    ridge(0.66, 0.09, MamiColors.ridgeBack, 3);
+    ridge(0.70, 0.06, MamiColors.ridgeFront, 11);
   }
 
   @override

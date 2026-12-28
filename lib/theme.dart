@@ -1,26 +1,41 @@
 import 'package:flutter/material.dart';
 
 abstract final class MamiColors {
-  static const background = Color(0xFF040915);
-  static const panel = Color(0xCC0A1428);
-  static const card = Color(0xFF0D1930);
-  static const border = Color(0xFF1B2C4A);
-  static const cyan = Color(0xFF22D3EE);
-  static const blue = Color(0xFF2F80FF);
-  static const text = Color(0xFFE6F1FF);
-  static const muted = Color(0xFF8CA0BF);
-  static const green = Color(0xFF6EE27A);
-  static const red = Color(0xFFFF4D4F);
-  static const orange = Color(0xFFFF9F43);
+  /// Ayarlar'dan seçilen görünüm.
+  static bool light = false;
+
+  static Color _pick(int dark, int bright) => Color(light ? bright : dark);
+
+  static Color get background => _pick(0xFF040915, 0xFFF2F6FC);
+  static Color get panel => _pick(0xCC0A1428, 0xE6FFFFFF);
+  static Color get card => _pick(0xFF0D1930, 0xFFFFFFFF);
+  static Color get border => _pick(0xFF1B2C4A, 0xFFC5D5EC);
+  static Color get cyan => _pick(0xFF22D3EE, 0xFF0E7490);
+  static Color get blue => _pick(0xFF2F80FF, 0xFF1D63D8);
+  static Color get text => _pick(0xFFE6F1FF, 0xFF0B1B33);
+  static Color get muted => _pick(0xFF8CA0BF, 0xFF4E617C);
+  static Color get green => _pick(0xFF6EE27A, 0xFF1B7F37);
+  static Color get red => _pick(0xFFFF4D4F, 0xFFC62828);
+  static Color get orange => _pick(0xFFFF9F43, 0xFFA84F08);
+  static Color get surface => _pick(0xFF081122, 0xFFFFFFFF);
+  static Color get skyMiddle => _pick(0xFF0A1A38, 0xFFE4EEFB);
+  static Color get skyBottom => _pick(0xFF050B1A, 0xFFF7FAFF);
+  static Color get ridgeBack => _pick(0xFF0C1C3C, 0xFFD3E2F6);
+  static Color get ridgeFront => _pick(0xFF07122A, 0xFFC2D5F0);
+  static Color get star => _pick(0xFF9BD8FF, 0xFF7BA7DD);
+  static Color get warning => _pick(0xFF3A2710, 0xFFFFF0D9);
+  static Color get bubble => _pick(0xFF12336B, 0xFFD6E6FF);
+  static Color get selected => _pick(0xFF0E2A4C, 0xFFD9E9FB);
 }
 
 ThemeData mamiTheme() {
   final scheme = ColorScheme.fromSeed(
-          seedColor: MamiColors.blue, brightness: Brightness.dark)
+          seedColor: MamiColors.blue,
+          brightness: MamiColors.light ? Brightness.light : Brightness.dark)
       .copyWith(
           primary: MamiColors.cyan,
           onPrimary: MamiColors.background,
-          surface: const Color(0xFF081122),
+          surface: MamiColors.surface,
           onSurface: MamiColors.text);
   final rounded =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
@@ -28,17 +43,17 @@ ThemeData mamiTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: MamiColors.background,
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
         backgroundColor: MamiColors.background, centerTitle: true),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: MamiColors.card,
       border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: MamiColors.border)),
+          borderSide: BorderSide(color: MamiColors.border)),
       enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: MamiColors.border)),
+          borderSide: BorderSide(color: MamiColors.border)),
     ),
     filledButtonTheme:
         FilledButtonThemeData(style: FilledButton.styleFrom(shape: rounded)),
@@ -52,17 +67,17 @@ class Panel extends StatelessWidget {
       {super.key,
       required this.child,
       this.padding = const EdgeInsets.all(14),
-      this.color = MamiColors.panel});
+      this.color});
   final Widget child;
   final EdgeInsets padding;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Material(
-        color: color,
+        color: color ?? MamiColors.panel,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: MamiColors.border)),
+            side: BorderSide(color: MamiColors.border)),
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
       );
@@ -80,7 +95,7 @@ class SectionTitle extends StatelessWidget {
         child: Row(children: [
           Expanded(
               child: Text(text,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: MamiColors.cyan,
                       fontWeight: FontWeight.w700,
                       fontSize: 12.5,
@@ -89,7 +104,7 @@ class SectionTitle extends StatelessWidget {
             InkWell(
                 onTap: onAction,
                 child: Text(action!,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: MamiColors.cyan, fontSize: 11.5))),
         ]),
       );

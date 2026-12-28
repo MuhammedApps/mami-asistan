@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'documents.dart';
 import 'gemini.dart';
+import 'history.dart';
 import 'models.dart';
 import 'offline.dart';
 import 'platform.dart';
@@ -83,13 +84,28 @@ class AssistantController {
   }
 
   Future<void> deleteConversation(Conversation c) async {
-    stores.chats.items.remove(c);
     if (identical(current, c)) {
       stop();
       current = null;
     }
+    await deleteChats(stores, [c.id]);
     onChange();
-    await stores.chats.save();
+  }
+
+  Future<void> clearHistory() async {
+    newConversation();
+    await deleteChats(stores, [for (final c in stores.chats.items) c.id]);
+    onChange();
+  }
+
+  /// Açık sohbet diğer cihazda silindiyse kapatılır.
+  void historyChanged() {
+    final open = current;
+    if (open != null && stores.deletedChats.items.contains(open.id)) {
+      stop();
+      current = null;
+    }
+    onChange();
   }
 
   /// Üretimi ve seslendirmeyi durdurur.

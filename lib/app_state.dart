@@ -14,6 +14,7 @@ import 'services/permissions.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
 import 'services/wake.dart';
+import 'theme.dart';
 import 'widgets/dialogs.dart';
 
 enum Section {
@@ -49,6 +50,8 @@ class AppState extends ChangeNotifier {
     this.link,
     this.wake,
   }) {
+    MamiColors.light = settings.lightTheme;
+    themeLight.value = settings.lightTheme;
     controller.onChange = _changed;
     link?.addListener(_changed);
     link?.onMessage = toast;
@@ -60,6 +63,17 @@ class AppState extends ChangeNotifier {
   }
 
   final WakeListener? wake;
+
+  /// Tema değişince uygulama yeniden çizilir.
+  final themeLight = ValueNotifier<bool>(false);
+
+  Future<void> setLightTheme(bool light) async {
+    settings.lightTheme = light;
+    MamiColors.light = light;
+    themeLight.value = light;
+    notifyListeners();
+    await settings.save();
+  }
 
   /// Uygulama konuşurken veya başka bir tanıyıcı mikrofonu kullanırken
   /// kendi motoru durur.

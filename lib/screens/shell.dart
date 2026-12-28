@@ -53,11 +53,11 @@ class Shell extends StatelessWidget {
             Container(
               height: 46,
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                   border:
                       Border(bottom: BorderSide(color: MamiColors.border))),
               child: Row(children: [
-                const Icon(Icons.graphic_eq, color: MamiColors.cyan),
+                Icon(Icons.graphic_eq, color: MamiColors.cyan),
                 const SizedBox(width: 8),
                 const Text('MAMI ASİSTAN',
                     style: TextStyle(fontWeight: FontWeight.w700)),
@@ -251,12 +251,12 @@ class _SidebarState extends State<Sidebar> {
     return Column(children: [
       Expanded(
         child: ListView(padding: const EdgeInsets.all(10), children: [
-          const Icon(Icons.radio_button_checked,
+          Icon(Icons.radio_button_checked,
               size: 46, color: MamiColors.cyan),
           const Text('MAMI',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-          const Text('ASİSTAN',
+          Text('ASİSTAN',
               textAlign: TextAlign.center,
               style: TextStyle(color: MamiColors.cyan, letterSpacing: 2)),
           const SizedBox(height: 14),
@@ -267,7 +267,7 @@ class _SidebarState extends State<Sidebar> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10)),
               selected: s == app.section,
-              selectedTileColor: const Color(0xFF0E2A4C),
+              selectedTileColor: MamiColors.selected,
               leading: Icon(s.icon, size: 20),
               title: Text(s.label),
               onTap: () => app.go(s),
@@ -306,8 +306,8 @@ class RightPanel extends StatelessWidget {
     final tasks =
         app.stores.tasks.items.where((t) => !t.done).take(3).toList();
     final reminders = app.controller.upcomingReminders.take(3).toList();
-    const colors = [MamiColors.blue, MamiColors.orange, MamiColors.green];
-    const muted = TextStyle(color: MamiColors.muted, fontSize: 12);
+    final colors = [MamiColors.blue, MamiColors.orange, MamiColors.green];
+    final muted = TextStyle(color: MamiColors.muted, fontSize: 12);
 
     Widget status(IconData icon, String name, String value, Color color) =>
         Padding(
@@ -353,7 +353,7 @@ class RightPanel extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SectionTitle('AKTİF GÖREVLER',
               action: 'Tümünü Gör', onAction: () => app.go(Section.tasks)),
-          if (tasks.isEmpty) const Text('Aktif görev yok.', style: muted),
+          if (tasks.isEmpty) Text('Aktif görev yok.', style: muted),
           for (final t in tasks) ...[
             Row(children: [
               Expanded(
@@ -376,7 +376,7 @@ class RightPanel extends StatelessWidget {
           SectionTitle('HATIRLATICILAR',
               action: 'Tümünü Gör', onAction: () => app.go(Section.reminders)),
           if (reminders.isEmpty)
-            const Text('Bekleyen hatırlatıcı yok.', style: muted),
+            Text('Bekleyen hatırlatıcı yok.', style: muted),
           for (final (i, r) in reminders.indexed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),

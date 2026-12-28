@@ -37,7 +37,7 @@ Widget emptyNote(String text) => Padding(
       padding: const EdgeInsets.all(24),
       child: Text(text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: MamiColors.muted)),
+          style: TextStyle(color: MamiColors.muted)),
     );
 
 Widget gap(Widget child) =>

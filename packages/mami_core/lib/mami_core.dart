@@ -4,6 +4,7 @@ export 'src/controller.dart';
 export 'src/desktop.dart';
 export 'src/documents.dart';
 export 'src/gemini.dart';
+export 'src/history.dart';
 export 'src/link.dart';
 export 'src/models.dart';
 export 'src/offline.dart';

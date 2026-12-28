@@ -40,7 +40,17 @@ Future<AppState> createState(Directory dir) async {
   await dir.create(recursive: true);
   final settings = Settings(File('${dir.path}/ayarlar.json'));
   await settings.load();
-  final stores = Stores(dir);
+  // Sohbet geçmişi, anahtarı güvenli kasada duran AES-256 ile şifrelenir.
+  final historyKey = SecureKeyStore('history_key');
+  final stores = Stores(dir, vault: Vault(() async {
+    var key = await historyKey.read();
+    if (!historyKey.persistent) return null;
+    if (key.isEmpty) {
+      key = PairingInfo.newKey();
+      await historyKey.write(key);
+    }
+    return historyKey.persistent ? key : null;
+  }));
   await stores.load();
   final keys = SharedKeyStore(
       SecureKeyStore(), SecureKeyStore('gemini_api_key_time'));
@@ -130,7 +140,9 @@ class _MamiAppState extends State<MamiApp> {
   @override
   Widget build(BuildContext context) => AppScope(
         state: widget.state,
-        child: MaterialApp(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: widget.state.themeLight,
+          builder: (context, light, _) => MaterialApp(
           title: 'MAMI Asistan',
           debugShowCheckedModeBanner: false,
           theme: mamiTheme(),
@@ -139,7 +151,8 @@ class _MamiAppState extends State<MamiApp> {
           locale: const Locale('tr', 'TR'),
           supportedLocales: const [Locale('tr', 'TR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: const Shell(),
+          home: Shell(key: ValueKey(light)),
+          ),
         ),
       );
 }

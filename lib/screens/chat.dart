@@ -63,7 +63,7 @@ class ChatScreen extends StatelessWidget {
               child: Text(app.partial,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: MamiColors.muted)),
+                  style: TextStyle(color: MamiColors.muted)),
             ),
           const SizedBox(height: 10),
           const ControlButtons(),
@@ -103,10 +103,10 @@ class _Warning extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return Material(
-      color: const Color(0xFF3A2710),
+      color: MamiColors.warning,
       child: ListTile(
         dense: true,
-        leading: const Icon(Icons.warning_amber, color: MamiColors.orange),
+        leading: Icon(Icons.warning_amber, color: MamiColors.orange),
         title: Text(app.controller.warning!),
         trailing: IconButton(
             tooltip: 'Kapat',
@@ -271,7 +271,7 @@ class _InputBarState extends State<InputBar> {
               suffixIcon: IconButton(
                   tooltip: 'Gönder',
                   onPressed: _send,
-                  icon: const Icon(Icons.send, color: MamiColors.cyan)),
+                  icon: Icon(Icons.send, color: MamiColors.cyan)),
             ),
           ),
         ]),
@@ -309,7 +309,7 @@ class MessageBubble extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: mine ? const Color(0xFF12336B) : MamiColors.card,
+            color: mine ? MamiColors.bubble : MamiColors.card,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
                 color: message.isError ? MamiColors.orange : MamiColors.border),
@@ -317,7 +317,7 @@ class MessageBubble extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (message.attachment != null)
               Text('📎 ${message.attachment!.name}',
-                  style: const TextStyle(color: MamiColors.cyan, fontSize: 12)),
+                  style: TextStyle(color: MamiColors.cyan, fontSize: 12)),
             SelectableText(message.text),
             for (final s in message.sources)
               InkWell(
@@ -326,7 +326,7 @@ class MessageBubble extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text('🔗 ${s.title}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: MamiColors.cyan, fontSize: 12)),
                 ),
               ),

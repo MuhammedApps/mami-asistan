@@ -23,6 +23,7 @@ class Settings {
   bool fastReplies = true;
   bool linkEnabled = false;
   AnimationLevel animation = AnimationLevel.full;
+  bool lightTheme = false;
 
   /// Android: "Hey MAMI" sürekli dinlemesi.
   bool wakeEnabled = true;
@@ -60,6 +61,7 @@ class Settings {
       linkEnabled = j['linkEnabled'] as bool? ?? false;
       animation = AnimationLevel.values.asNameMap()[j['animation']] ??
           AnimationLevel.full;
+      lightTheme = j['lightTheme'] as bool? ?? false;
       wakeEnabled = j['wakeEnabled'] as bool? ?? true;
       wakeWord = j['wakeWord'] as String? ?? defaultWakeWord;
       remoteNoConfirm = j['remoteNoConfirm'] as bool? ?? false;
@@ -85,6 +87,7 @@ class Settings {
       'voiceName': voiceName,
       'fastReplies': fastReplies,
       'linkEnabled': linkEnabled,
+      'lightTheme': lightTheme,
       'wakeEnabled': wakeEnabled,
       'wakeWord': wakeWord,
       'remoteNoConfirm': remoteNoConfirm,
@@ -122,7 +125,9 @@ class SecureKeyStore implements KeyStore {
   Future<String> read() async {
     if (_cache != null) return _cache!;
     try {
-      return _cache = await _storage.read(key: _name) ?? '';
+      _cache = await _storage.read(key: _name) ?? '';
+      persistent = true;
+      return _cache!;
     } catch (_) {
       persistent = false;
       return '';

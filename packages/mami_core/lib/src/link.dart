@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import 'history.dart';
 import 'models.dart';
 import 'stores.dart';
 
@@ -345,6 +346,20 @@ Future<void> applySnapshot(Stores s, Snapshot snap) async {
   await apply<MemoryItem>(s.memory, 'memory', (m) => m.id, MemoryItem.fromJson);
 }
 
+/// Bir istekte taşınacak sohbetler; büyük geçmiş birkaç turda aktarılır.
+List<Map<String, Object?>> _limited(Iterable<Conversation> chats,
+    {int max = 3 * 1024 * 1024}) {
+  final out = <Map<String, Object?>>[];
+  var size = 0;
+  for (final c in chats) {
+    final json = chatJson(c);
+    size += jsonEncode(json).length;
+    if (out.isNotEmpty && size > max) break;
+    out.add(json);
+  }
+  return out;
+}
+
 /// Bilgisayar tarafı: telefondan gelen isteği işler.
 class LinkHost {
   LinkHost(this.stores,
@@ -373,6 +388,19 @@ class LinkHost {
       final accepted = onFrame?.call(base64Decode(frame)) ?? false;
       return {'stop': !accepted};
     }
+    // Sohbet aktarımı: telefondaki sohbetleri al, istenenleri ver.
+    final chat = request['chat'];
+    if (chat is Map) {
+      await mergeChats(stores, chat['put'] as List? ?? const []);
+      await onSynced();
+      final wanted = {...chat['get'] as List? ?? const []};
+      return {
+        'chats': _limited(
+            [for (final c in stores.chats.items) if (wanted.contains(c.id)) c])
+      };
+    }
+    await deleteChats(stores,
+        [for (final id in request['deletedChats'] as List? ?? const []) '$id']);
     final merged = merge3(snapshotFromJson(request['base']),
         snapshotFromJson(request['local']), snapshotOf(stores));
     await applySnapshot(stores, merged);
@@ -392,6 +420,8 @@ class LinkHost {
     return {
       'data': merged,
       'items': items,
+      'chatDigests': chatDigests(stores),
+      'deletedChats': stores.deletedChats.items,
       if (key != null) 'key': key.toJson(),
       'commands': [for (final c in stores.commands.items) c.phrase],
     };
@@ -409,6 +439,25 @@ class LinkGuest {
   final LinkClient client;
   final File baseFile;
   Future<void> _queue = Future.value();
+
+  Future<void> _syncChats(Map<String, dynamic> reply) async {
+    final theirs = (reply['chatDigests'] as Map?)?.cast<String, dynamic>();
+    if (theirs == null) return;
+    await deleteChats(stores,
+        [for (final id in reply['deletedChats'] as List? ?? const []) '$id']);
+    final mine = chatDigests(stores);
+    final differs = {
+      for (final id in {...mine.keys, ...theirs.keys})
+        if (mine[id] != theirs[id]) id
+    };
+    if (differs.isEmpty) return;
+    final send = _limited(
+        [for (final c in stores.chats.items) if (differs.contains(c.id)) c]);
+    final answer = await client.call({
+      'chat': {'put': send, 'get': differs.toList()}
+    });
+    await mergeChats(stores, answer['chats'] as List? ?? const []);
+  }
 
   Future<Snapshot> _base() async {
     try {
@@ -431,6 +480,7 @@ class LinkGuest {
         'local': frozen,
         'items': items,
         if (key != null) 'key': key.toJson(),
+        'deletedChats': stores.deletedChats.items,
       });
       await keys?.adopt(SharedKey.fromJson(reply['key']));
       pcCommands = [
@@ -441,6 +491,11 @@ class LinkGuest {
           stores, merge3(frozen, snapshotOf(stores), remote));
       await baseFile.parent.create(recursive: true);
       await baseFile.writeAsString(jsonEncode(remote), flush: true);
+      // Sohbet aktarımı yarıda kalsa da eşitlemenin geri kalanı geçerlidir;
+      // sonraki turda yeniden denenir.
+      try {
+        await _syncChats(reply);
+      } catch (_) {}
       return [
         for (final i in reply['items'] as List? ?? const [])
           (i as Map).cast<String, dynamic>()

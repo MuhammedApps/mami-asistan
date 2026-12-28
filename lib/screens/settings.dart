@@ -127,11 +127,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         const ApiKeyLink(),
         const SizedBox(height: 6),
-        const Text(
+        Text(
             'Google hesabınızla giriş yapın, "Create API key" düğmesine basın, '
             'anahtarı kopyalayıp aşağıya yapıştırın.',
             style: TextStyle(color: MamiColors.muted, fontSize: 12)),
-        const SelectableText(apiKeyUrl,
+        SelectableText(apiKeyUrl,
             style: TextStyle(color: MamiColors.cyan, fontSize: 12)),
         const SizedBox(height: 8),
         TextField(
@@ -178,7 +178,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: const Text('Model daha kısa düşünür'),
             value: s.fastReplies,
             onChanged: (v) => _change(app, (s) => s.fastReplies = v)),
-        const Text(
+        Text(
             'Ücretsiz katman için faturalandırması KAPALI bir projede anahtar '
             'oluşturun. MAMI ücretli plana geçiş yapmaz. Google, ücretsiz '
             'katmandaki içerikleri ürünlerini geliştirmek için kullanabilir: '
@@ -273,7 +273,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onPressed: openAppSettings,
                 child: Text('Telefon ayarlarında aç')),
           ]),
-          const Text(
+          Text(
               'İzinlerin kalıcı olması için telefon ayarlarında "Kullanılmıyorsa '
               'izinleri kaldır" seçeneğini kapatın.',
               style: TextStyle(color: MamiColors.muted, fontSize: 12)),
@@ -326,7 +326,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _change(app, (s) => s.wakeWord = v.trim());
                 app.wake!.detector.word = v.trim();
               }),
-          const Text(
+          Text(
               'Açıkken mikrofon sürekli çalışır, bildirim görünür ve pil '
               'tüketimi artar. Ses bu aşamada cihazdan çıkmaz. Uygulamayı son '
               'kullanılanlardan kaydırıp kapatırsanız dinleme durur.',
@@ -352,6 +352,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ]),
       block('GÖRÜNÜM', [
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(
+                value: false,
+                label: Text('Koyu tema'),
+                icon: Icon(Icons.dark_mode_outlined)),
+            ButtonSegment(
+                value: true,
+                label: Text('Açık tema'),
+                icon: Icon(Icons.light_mode_outlined)),
+          ],
+          selected: {s.lightTheme},
+          onSelectionChanged: (v) => app.setLightTheme(v.first),
+        ),
+        const SizedBox(height: 10),
         TextField(
             controller: _name,
             onChanged: (v) => _change(app, (s) => s.userName = v.trim()),
@@ -371,7 +386,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ]),
       block('HAFIZA', [
         if (facts.isEmpty)
-          const Text('Kayıtlı bilgi yok. "Bunu hatırla: …" diyebilirsiniz.',
+          Text('Kayıtlı bilgi yok. "Bunu hatırla: …" diyebilirsiniz.',
               style: TextStyle(color: MamiColors.muted)),
         for (final m in facts)
           ListTile(
@@ -384,9 +399,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
       ]),
       block('GİZLİLİK', [
+        if (app.stores.chats.memoryOnly || app.stores.chats.locked)
+          Text(
+              'Güvenli kasa açılamadı: sohbet geçmişi şu an diske kaydedilmiyor. '
+              'gnome-keyring veya KWallet kurup uygulamayı yeniden açın.',
+              style: TextStyle(color: MamiColors.orange)),
         const Text(
-            'Sohbetler, görevler, notlar ve dosyalar bu cihazda (şifrelenmeden) '
-            'saklanır. Gemini\'ye mesajlarınız, hafızanız, notlarınız ve '
+            'Sohbet geçmişi bu cihazda şifreli saklanır ve eşleşen cihazla '
+            'ortaktır. Görevler, notlar ve dosyalar şifrelenmez. '
+            'Gemini\'ye mesajlarınız, hafızanız, notlarınız ve '
             'eklediğiniz dosyalar gönderilir.'),
         const SizedBox(height: 8),
         OutlinedButton(
@@ -396,9 +417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ok: 'Sil')) {
                 return;
               }
-              app.controller.newConversation();
-              app.stores.chats.items.clear();
-              await app.stores.chats.save();
+await app.controller.clearHistory();
               app.refresh();
             },
             child: const Text('Sohbet geçmişini sil')),

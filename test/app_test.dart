@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mami_asistan/theme.dart';
 import 'package:mami_asistan/app_state.dart';
 import 'package:mami_asistan/main.dart';
 import 'package:mami_asistan/services/device.dart';
@@ -118,5 +119,23 @@ void main() {
     expect(File('${dir.path}/oldu').existsSync(), isTrue);
     app.settings.allowRemote = false;
     expect(await app.link!.runVoiceCommand('dosya oluştur'), contains('kapalı'));
+  });
+
+  testWidgets('ayarlardan açık tema seçilir', (tester) async {
+    // Kaydırma gerekmesin diye uzun bir ekran.
+    tester.view
+      ..physicalSize = const Size(800, 8000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MamiApp(app));
+    app.go(Section.settings);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Açık tema'));
+    await tester.pumpAndSettle();
+    expect(app.settings.lightTheme, isTrue);
+    final context = tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(context).brightness, Brightness.light);
+    expect(tester.takeException(), isNull);
+    MamiColors.light = false;
   });
 }
