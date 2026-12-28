@@ -1,5 +1,6 @@
 package com.muhammedapps.mamiasistan
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.Manifest
 import android.content.Intent
@@ -16,6 +17,12 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.provider.AlarmClock
+import android.provider.CalendarContract
+import android.provider.ContactsContract
+import android.view.KeyEvent
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -30,6 +37,7 @@ class MainActivity : FlutterActivity() {
         "microphone" to Manifest.permission.RECORD_AUDIO,
         "camera" to Manifest.permission.CAMERA,
         "notifications" to Manifest.permission.POST_NOTIFICATIONS,
+        "contacts" to Manifest.permission.READ_CONTACTS,
     )
     private var pendingPermissions: MethodChannel.Result? = null
 
@@ -145,6 +153,23 @@ class MainActivity : FlutterActivity() {
                         "setAlarm" -> result.success(setAlarm(value))
                         "torch" -> result.success(torch(value == "on"))
                         "setVolume" -> result.success(setVolume(value))
+                        "dial" -> result.success(dial(value))
+                        "sms" -> result.success(sms(value))
+                        "whatsapp" -> result.success(whatsapp(value))
+                        "media" -> result.success(media(value))
+                        "navigate" -> result.success(navigate(value))
+                        "calendar" -> result.success(calendar(value))
+                        "timer" -> result.success(timer(value))
+                        "overlayStatus" -> result.success(Settings.canDrawOverlays(this))
+                        "openOverlaySettings" -> {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.fromParts("package", packageName, null),
+                                ),
+                            )
+                            result.success(null)
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -225,8 +250,7 @@ class MainActivity : FlutterActivity() {
             ?: return "\"$name\" adlı uygulama bulunamadı."
         val intent = packageManager.getLaunchIntentForPackage(match.second)
             ?: return "Uygulama açılamadı."
-        startActivity(intent)
-        return "${match.first} açıldı."
+        return launch(intent, "${match.first} açıldı.")
     }
 
     private fun setAlarm(time: String): String {
@@ -236,13 +260,181 @@ class MainActivity : FlutterActivity() {
         if (hour == null || minute == null || hour > 23 || minute > 59) {
             return "Saat SS:DD biçiminde olmalı."
         }
-        startActivity(
+        return launch(
             Intent(AlarmClock.ACTION_SET_ALARM)
                 .putExtra(AlarmClock.EXTRA_HOUR, hour)
                 .putExtra(AlarmClock.EXTRA_MINUTES, minute)
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "MAMI"),
+            "Alarm saat uygulamasına gönderildi.",
         )
-        return "Alarm saat uygulamasına gönderildi."
+    }
+
+    private var visible = false
+
+    override fun onResume() {
+        super.onResume()
+        visible = true
+    }
+
+    override fun onPause() {
+        visible = false
+        super.onPause()
+    }
+
+    /** Android, arkadaki uygulamanın ekran açmasını sessizce engeller. */
+    private fun launch(intent: Intent, done: String): String {
+        if (!visible && !Settings.canDrawOverlays(this)) {
+            return "Arkadayken ekran açamıyorum. MAMI'yi öne getirin ya da Ayarlar'dan " +
+                "\"Diğer uygulamaların üzerinde göster\" iznini verin."
+        }
+        return try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            done
+        } catch (e: ActivityNotFoundException) {
+            "Bu işi yapacak bir uygulama bulunamadı."
+        }
+    }
+
+    /** Aday adlar "|" ile ayrılır. Bulunamazsa ikinci değer hata metnidir. */
+    private fun findNumber(who: String): Pair<Pair<String, String>?, String> {
+        val candidates = who.split('|').map { it.trim() }.filter { it.isNotEmpty() }
+        val first = candidates.firstOrNull() ?: return null to "Kimi arayacağımı anlamadım."
+        if (first.matches(Regex("""\+?[\d ()-]{3,}"""))) {
+            val number = first.filter { it.isDigit() || it == '+' }
+            return (first to number) to ""
+        }
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return null to "Rehber izni yok. Ayarlar bölümünden verin."
+        }
+        val tr = Locale.forLanguageTag("tr-TR")
+        val contacts = mutableListOf<Pair<String, String>>()
+        contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ),
+            null,
+            null,
+            ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY + " DESC",
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(0) ?: continue
+                val number = cursor.getString(1) ?: continue
+                contacts.add(name to number)
+            }
+        }
+        // Önce tüm adaylarda tam ad, sonra "Ali" → "Ali Kaya" gibi ön ad.
+        for (exact in listOf(true, false)) {
+            for (candidate in candidates) {
+                val wanted = candidate.lowercase(tr)
+                val found = contacts.filter {
+                    val name = it.first.lowercase(tr).trim()
+                    if (exact) name == wanted else name.startsWith("$wanted ")
+                }.distinctBy { it.first }
+                if (found.size == 1) return found.first() to ""
+                if (found.size > 1) {
+                    val names = found.take(4).joinToString(", ") { it.first }
+                    return null to "Birden fazla kişi var: $names. Tam adını söyleyin."
+                }
+            }
+        }
+        return null to "\"$first\" rehberde bulunamadı."
+    }
+
+    private fun dial(who: String): String {
+        val (contact, error) = findNumber(who)
+        if (contact == null) return error
+        return launch(
+            Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", contact.second, null)),
+            "${contact.first} için arama ekranı açıldı; ara tuşuna basın.",
+        )
+    }
+
+    private fun sms(value: String): String {
+        val (contact, error) = findNumber(value.substringBefore('\n'))
+        if (contact == null) return error
+        return launch(
+            Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", contact.second, null))
+                .putExtra("sms_body", value.substringAfter('\n', "")),
+            "${contact.first} için SMS hazır; gönder tuşuna basın.",
+        )
+    }
+
+    private fun whatsapp(value: String): String {
+        val (contact, error) = findNumber(value.substringBefore('\n'))
+        if (contact == null) return error
+        // wa.me ülke kodlu ve yalnız rakam ister.
+        var number = contact.second.filter { it.isDigit() }
+        if (!contact.second.trim().startsWith("+")) {
+            number = when {
+                number.startsWith("00") -> number.substring(2)
+                number.length == 11 && number.startsWith("0") -> "9$number"
+                number.length == 10 && number.startsWith("5") -> "90$number"
+                else -> number
+            }
+        }
+        val uri = Uri.parse("https://wa.me/$number").buildUpon()
+            .appendQueryParameter("text", value.substringAfter('\n', ""))
+            .build()
+        val installed = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull {
+            packageManager.getLaunchIntentForPackage(it) != null
+        }
+        return launch(
+            Intent(Intent.ACTION_VIEW, uri).setPackage(installed),
+            "${contact.first} için WhatsApp mesajı hazır; gönder tuşuna basın.",
+        )
+    }
+
+    /** Müzik uygulaması arkadayken de çalışır. */
+    private fun media(value: String): String {
+        val (key, done) = when (value) {
+            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY to "Devam ediyor."
+            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE to "Durduruldu."
+            "next" -> KeyEvent.KEYCODE_MEDIA_NEXT to "Sonraki parça."
+            "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS to "Önceki parça."
+            else -> return "Bilinmeyen müzik komutu."
+        }
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+        return done
+    }
+
+    private fun navigate(place: String): String = launch(
+        Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place))),
+        "Haritada açıldı: $place. Yol tarifi düğmesine basın.",
+    )
+
+    private fun calendar(value: String): String {
+        val title = value.substringBefore('\n').trim()
+        val start = try {
+            LocalDateTime.parse(value.substringAfter('\n', "").trim())
+                .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        } catch (e: DateTimeParseException) {
+            return "Tarih anlaşılamadı."
+        }
+        return launch(
+            Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.Events.TITLE, title)
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 3_600_000),
+            "Takvim açıldı; kaydet'e basın.",
+        )
+    }
+
+    private fun timer(value: String): String {
+        val seconds = value.toIntOrNull()
+        if (seconds == null || seconds !in 1..86400) return "Süre 1 saniye ile 24 saat arasında olmalı."
+        return launch(
+            Intent(AlarmClock.ACTION_SET_TIMER)
+                .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "MAMI")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+            "Zamanlayıcı başlatıldı.",
+        )
     }
 
     private fun torch(on: Boolean): String {

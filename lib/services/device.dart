@@ -21,7 +21,8 @@ class AndroidDevice implements DeviceControl {
   static const _channel = MethodChannel('mami/device');
 
   @override
-  Set<ActionType> get supported => ActionType.values.toSet();
+  Set<ActionType> get supported =>
+      ActionType.values.toSet()..remove(ActionType.openFile);
 
   @override
   Future<String> run(DeviceAction a) async {
@@ -51,6 +52,11 @@ class LinuxDevice implements DeviceControl {
         ActionType.setVolume,
         ActionType.copyText,
         ActionType.openSettings,
+        ActionType.whatsapp,
+        ActionType.media,
+        ActionType.navigate,
+        ActionType.calendar,
+        ActionType.openFile,
       };
 
   static Future<bool> _try(String exe, List<String> args) async {
@@ -98,8 +104,46 @@ class LinuxDevice implements DeviceControl {
         return await _try('gtk-launch', [id])
             ? '${a.value} açıldı.'
             : 'Uygulama açılamadı (gtk-launch gerekli).';
+      case ActionType.whatsapp:
+        // Bilgisayarda rehber yok: kişi WhatsApp Web'de seçilir.
+        final i = a.value.indexOf('\n');
+        final message = i < 0 ? '' : a.value.substring(i + 1);
+        await _openUrl(Uri.https('wa.me', '/', {'text': message}).toString());
+        return 'WhatsApp açıldı; kişiyi seçip gönderin.';
+      case ActionType.media:
+        if (!const {'play', 'pause', 'next', 'previous'}.contains(a.value)) {
+          return 'Bilinmeyen müzik komutu.';
+        }
+        return await _try('playerctl', [a.value])
+            ? 'Tamam.'
+            : 'Müzik kontrol edilemedi (playerctl kurulu ve bir oynatıcı açık olmalı).';
+      case ActionType.navigate:
+        await _openUrl(Uri.https('www.google.com', '/maps/dir/',
+            {'api': '1', 'destination': a.value}).toString());
+        return 'Yol tarifi açıldı: ${a.value}';
+      case ActionType.calendar:
+        final url = googleCalendarUrl(a.value);
+        if (url == null) return 'Tarih anlaşılamadı.';
+        await _openUrl(url.toString());
+        return 'Takvim açıldı; kaydet\'e basın.';
+      case ActionType.openFile:
+        if (a.value.trim().isEmpty) {
+          return 'Hangi dosyayı açayım? Örneğin "rapor dosyasını aç" deyin.';
+        }
+        final found =
+            await findFiles(a.value, userFolders(Platform.environment['HOME']!));
+        if (found.isEmpty) return '"${a.value}" adlı dosya bulunamadı.';
+        final path = found.first.path;
+        final name = found.first.uri.pathSegments.last;
+        await Process.start('xdg-open', [path], mode: ProcessStartMode.detached);
+        return found.length == 1
+            ? '$name açıldı.'
+            : '$name açıldı (${found.length} benzer dosyadan en yenisi).';
       case ActionType.setAlarm:
       case ActionType.torch:
+      case ActionType.dial:
+      case ActionType.sms:
+      case ActionType.timer:
         return 'Bu işlem Linux üzerinde desteklenmiyor.';
     }
   }

@@ -254,7 +254,7 @@ class AssistantController {
       case CalculateCommand(:final expression, :final result):
         return '$expression = ${formatNumber(result)}';
       case DeviceCommand(:final action):
-        return performAction(action);
+        return performAction(action, confirmed: action.type.direct);
       case RemoteCommand(:final action):
         final send = remote;
         if (send == null) return 'Eşleşmiş bir bilgisayar yok.';
@@ -266,7 +266,16 @@ class AssistantController {
   Future<String> performAction(DeviceAction action,
       {bool confirmed = false}) async {
     if (!device.supported.contains(action.type)) {
-      return 'Bu işlem bu cihazda desteklenmiyor.';
+      // Zamanlayıcısı olmayan cihazda hatırlatıcı aynı işi görür.
+      final seconds = int.tryParse(action.value);
+      if (action.type == ActionType.timer && seconds != null && seconds > 0) {
+        final at = now().add(Duration(seconds: seconds));
+        await addReminder('Zamanlayıcı', at);
+        return 'Zamanlayıcı kuruldu: ${trWhen(at, now())}';
+      }
+      return action.type == ActionType.openFile
+          ? 'Dosya açma bilgisayarda çalışır: "bilgisayarda rapor dosyasını aç" deyin.'
+          : 'Bu işlem bu cihazda desteklenmiyor.';
     }
     if (!confirmed && !await confirm(action)) return 'İşlem iptal edildi.';
     try {
@@ -430,7 +439,12 @@ class AssistantController {
                 'Desteklenen türler: ${device.supported.map((e) => e.name).join(', ')}.',
             {
               'type': 'İşlem türü',
-              'value': 'URL, uygulama adı, 0-100, metin, SS:DD veya on/off'
+              'value': 'openUrl: adres; openApp: ad; setVolume: 0-100; '
+                  'setAlarm: SS:DD; torch: on/off; dial: kişi ya da numara; '
+                  'sms ve whatsapp: kişi, yeni satır, mesaj; '
+                  'media: play/pause/next/previous; navigate: yer; '
+                  'calendar: başlık, yeni satır, ISO 8601 zaman; '
+                  'timer: saniye; openFile: dosya adı'
             }),
       ];
 

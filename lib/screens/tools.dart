@@ -216,6 +216,13 @@ class DeviceScreen extends StatelessWidget {
       app.toast(await app.controller.performAction(DeviceAction(type, value)));
     }
 
+    Future<String?> message(String kind) async {
+      final who = await textDialog(context, '$kind: kime?');
+      if (who == null || who.trim().isEmpty || !context.mounted) return null;
+      final text = await textDialog(context, 'Mesaj');
+      return text == null ? null : '${who.trim()}\n$text';
+    }
+
     Widget tile(ActionType type, IconData icon, String title,
         Future<String?> Function() value) {
       if (!supported.contains(type)) return const SizedBox.shrink();
@@ -251,6 +258,36 @@ class DeviceScreen extends StatelessWidget {
           () async => 'on'),
       tile(ActionType.torch, Icons.flashlight_off, 'Feneri kapat',
           () async => 'off'),
+      tile(ActionType.dial, Icons.call, 'Ara',
+          () => textDialog(context, 'Kişi adı ya da numara')),
+      tile(ActionType.sms, Icons.sms, 'SMS yaz', () => message('SMS')),
+      tile(ActionType.whatsapp, Icons.chat, 'WhatsApp mesajı',
+          () => message('WhatsApp')),
+      tile(ActionType.media, Icons.pause, 'Müziği durdur', () async => 'pause'),
+      tile(ActionType.media, Icons.play_arrow, 'Müziğe devam',
+          () async => 'play'),
+      tile(ActionType.media, Icons.skip_next, 'Sonraki şarkı',
+          () async => 'next'),
+      tile(ActionType.media, Icons.skip_previous, 'Önceki şarkı',
+          () async => 'previous'),
+      tile(ActionType.navigate, Icons.directions, 'Yol tarifi',
+          () => textDialog(context, 'Nereye?')),
+      tile(ActionType.calendar, Icons.event, 'Takvime ekle', () async {
+        final input = await textDialog(context, 'Takvim kaydı',
+            hint: 'cuma 15:00 dişçi');
+        if (input == null || input.trim().isEmpty) return null;
+        final action = parsePhoneAction('takvime $input ekle', DateTime.now());
+        if (action != null) return action.value;
+        app.toast('Anlaşılamadı. Örnek: cuma 15:00 dişçi');
+        return null;
+      }),
+      tile(ActionType.timer, Icons.timer, 'Zamanlayıcı', () async {
+        final input = await textDialog(context, 'Kaç dakika?');
+        final minutes = int.tryParse(input?.trim() ?? '');
+        return minutes == null || minutes < 1 ? null : '${minutes * 60}';
+      }),
+      tile(ActionType.openFile, Icons.file_open, 'Dosya aç',
+          () => textDialog(context, 'Dosya adı')),
       gap(Panel(
         padding: EdgeInsets.zero,
         child: ListTile(

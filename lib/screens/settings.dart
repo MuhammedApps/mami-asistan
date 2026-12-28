@@ -281,6 +281,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onPressed: openAppSettings,
                 child: Text('Telefon ayarlarında aç')),
           ]),
+          const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.layers),
+              title: Text('Diğer uygulamaların üzerinde göster'),
+              subtitle: Text(
+                  'İsteğe bağlı: MAMI arkadayken sesle arama, harita gibi '
+                  'ekranları açabilmek için.'),
+              trailing: Icon(Icons.open_in_new),
+              onTap: openOverlaySettings),
           Text(
               'İzinlerin kalıcı olması için telefon ayarlarında "Kullanılmıyorsa '
               'izinleri kaldır" seçeneğini kapatın.',
@@ -308,8 +317,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               title: const Text('Telefon işlemlerini onaysız yap'),
               subtitle: const Text(
-                  'Kapalıyken her adres/uygulama açma için onay sorulur. '
-                  'Kendi tanımladığınız komutlar sorulmaz.'),
+                  'Kapalıyken adres/uygulama açma ve ses ayarı için onay '
+                  'sorulur. Dosya, müzik, mesaj hazırlama ve kendi '
+                  'komutlarınız sorulmaz.'),
               value: s.remoteNoConfirm,
               onChanged: (v) => _change(app, (s) => s.remoteNoConfirm = v)),
         ],

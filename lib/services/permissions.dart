@@ -5,6 +5,7 @@ const permissionLabels = {
   'microphone': 'Mikrofon (sesli komut)',
   'camera': 'Kamera (fotoğraf ve QR)',
   'notifications': 'Bildirimler (hatırlatıcı ve dinleme)',
+  'contacts': 'Rehber (arama ve mesaj için)',
 };
 
 const _channel = MethodChannel('mami/device');
@@ -20,6 +21,22 @@ Future<Map<String, bool>> _call(String method) async {
 
 Future<Map<String, bool>> permissionStatus() => _call('permissionStatus');
 Future<Map<String, bool>> requestPermissions() => _call('requestPermissions');
+
+/// "Diğer uygulamaların üzerinde göster": uygulama arkadayken "Hey MAMI" ile
+/// arama, harita gibi ekranları açabilmek için. İsteğe bağlıdır.
+Future<bool> overlayAllowed() async {
+  try {
+    return await _channel.invokeMethod<bool>('overlayStatus') ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> openOverlaySettings() async {
+  try {
+    await _channel.invokeMethod<void>('openOverlaySettings');
+  } catch (_) {}
+}
 
 Future<void> openAppSettings() async {
   try {

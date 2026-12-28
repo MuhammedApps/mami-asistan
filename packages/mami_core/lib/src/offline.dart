@@ -1,5 +1,7 @@
+import 'phone_commands.dart';
 import 'platform.dart';
 import 'turkish.dart';
+import 'voice_commands.dart';
 
 /// İnternetsiz ve API kotası harcamadan çalışan Türkçe komutlar.
 sealed class Command {
@@ -96,10 +98,9 @@ Command? parseCommand(String input, DateTime now) {
     return const ListRemindersCommand();
   }
 
-  final remote =
-      RegExp(r'^(bilgisayarda|bilgisayarımda|pc.de) ').firstMatch(low);
+  final remote = stripPcPrefix(text);
   if (remote != null) {
-    final inner = parseCommand(text.substring(remote.end), now);
+    final inner = parseCommand(remote, now);
     return inner is DeviceCommand ? RemoteCommand(inner.action) : null;
   }
 
@@ -121,6 +122,9 @@ Command? parseCommand(String input, DateTime now) {
 
   final reminder = _parseReminder(text, lowFull, now);
   if (reminder != null) return reminder;
+
+  final phone = parsePhoneAction(text, now);
+  if (phone != null) return DeviceCommand(phone);
 
   final volume =
       RegExp(r'^ses(i| düzeyini| seviyesini)? (yüzde |%)?(\d{1,3}) ?(yap|ayarla)$')

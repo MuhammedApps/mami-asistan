@@ -59,8 +59,8 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.4.0-1-x86_64.pkg.tar.zst
-sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify
+sudo pacman -U mami-asistan-1.5.0-1-x86_64.pkg.tar.zst
+sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
 ```
@@ -69,7 +69,7 @@ sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg 
 ```bash
 tar xzf mami-asistan-linux-x64.tar.gz && cd mami-asistan-linux-x64
 ./install.sh
-sudo apt install libsecret-1-0 gnome-keyring alsa-utils espeak-ng ffmpeg libnotify-bin maim
+sudo apt install libsecret-1-0 gnome-keyring alsa-utils espeak-ng ffmpeg libnotify-bin maim playerctl
 ```
 
 | Araç | Ne için | Yoksa |
@@ -119,6 +119,24 @@ diğerine de geçer. Sonradan değiştirmek veya silmek de ikisine yansır.
 
 Uyandırma sözcüğü algılanmazsa Ayarlar > Uyandırma sözcüğü alanına
 `asistan` veya `bilgisayar` yazın.
+
+## Telefon işleri ve dosya açma
+
+| Söyleyin | Telefonda | Bilgisayarda ("bilgisayarda …") |
+|---|---|---|
+| `annemi ara` | Arama ekranı açılır, ara tuşuna siz basarsınız | Yok |
+| `anneme sms gönder: geliyorum` | SMS hazırlanır, siz gönderirsiniz | Yok |
+| `anneme whatsapptan geliyorum yaz` | WhatsApp mesajı hazırlanır, siz gönderirsiniz | WhatsApp Web açılır, kişiyi siz seçersiniz |
+| `müziği durdur`, `müziğe devam et`, `sonraki şarkı` | Çalan uygulama | `playerctl` gerekir |
+| `Taksim'e yol tarifi` | Haritalar | Tarayıcıda Google Haritalar |
+| `takvime cuma saat üçte dişçi ekle` | Takvim dolu açılır, siz kaydedersiniz | Google Takvim |
+| `5 dakika say` | Saat uygulamasının zamanlayıcısı | MAMI hatırlatıcısı |
+| `rapor dosyasını aç` | Yok | Dosya açılır |
+
+Telefondayken bilgisayarda dosya açmak için: `bilgisayarda rapor dosyasını aç`.
+Dosya; Masaüstü, Belgeler, İndirilenler, Resimler, Müzik ve Videolar
+klasörlerinde adına göre aranır. Yalnızca belge, resim, ses ve video açılır;
+program ve betik açılmaz. Birden çok benzer dosya varsa en yenisi açılır.
 
 ## Telefon kamerasını bilgisayarda izleme
 

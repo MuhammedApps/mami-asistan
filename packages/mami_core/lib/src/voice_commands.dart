@@ -139,13 +139,19 @@ CustomCommand? matchCommand(String utterance, List<CustomCommand> commands) {
   return commands.firstWhere((c) => c.phrase == phrase);
 }
 
-/// "bilgisayarda …" önekinden sonrası; önek yoksa null.
+/// "bilgisayarda …" önekinden sonrası ya da "… bilgisayarda aç" cümlesinin
+/// "… aç" hâli; bilgisayar anılmıyorsa null.
 String? stripPcPrefix(String text) {
-  final m = RegExp(r'^\s*(bilgisayarda|bilgisayarımda|bilgisayara|pc.de)\b[\s,:]*')
-      .firstMatch(trLower(text));
-  if (m == null) return null;
-  final rest = text.substring(m.end).trim();
-  return rest.isEmpty ? null : rest;
+  final low = trLower(text);
+  final m = RegExp(
+          r'^\s*(bilgisayardaki|bilgisayarda|bilgisayarımda|bilgisayara|pc.de)(?=[\s,:])[\s,:]*')
+      .firstMatch(low);
+  if (m != null) {
+    final rest = text.substring(m.end).trim();
+    return rest.isEmpty ? null : rest;
+  }
+  final end = RegExp(r' (bilgisayarda|bilgisayarımda) aç[.!]?\s*$').firstMatch(low);
+  return end == null ? null : '${text.substring(0, end.start).trim()} aç';
 }
 
 /// Telefonda söylenen cümle bilgisayara mı gitmeli? Gidecekse gönderilecek

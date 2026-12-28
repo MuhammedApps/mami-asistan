@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.4.0)
+## Doğrulama (28 Aralık 2026, sürüm 1.5.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -73,6 +73,11 @@ yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna 
 - Küre dinlerken gerçek ses düzeyiyle hareket eder; konuşurken Android'de
   kelime ritmiyle, Linux'ta benzetimle hareket eder.
 - Cihaz kontrolünde dosya taşıma/silme yoktur.
+- Telefon işleri (arama, SMS, WhatsApp, müzik, yol tarifi, takvim,
+  zamanlayıcı) ve bilgisayarda dosya açma gerçek cihazda denenmedi.
+- Arama ve mesaj yalnızca hazırlanır; arama/gönder tuşuna siz basarsınız.
+- Dosya açma yalnızca bilgisayarda çalışır ve yalnızca dosya adına bakar.
+- Cümleler belirli kalıplarla tanınır; başka söylenişler modele gider.
 - Referanstaki tema rengi seçeneği yoktur; koyu ve açık tema vardır.
 - Yanıtlarda Markdown biçimlendirmesi çizilmez.
 - Sohbet geçmişi şifrelidir; görevler, notlar, hafıza ve dosyalar değildir.
@@ -86,8 +91,9 @@ yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna 
 - Küçük Türkçe model her sözcüğü iyi tanımaz; yanlış veya kaçan algılama olabilir.
 - Telefonda uygulama açık veya arka planda olmalıdır. Son kullanılanlardan
   kapatılırsa ya da telefon yeniden başlarsa uygulamayı bir kez açın.
-- Arka planda dinlerken telefonda uygulama/adres açma işlemleri onay penceresi
-  gösteremez; bilgisayara gönderilen komutlar çalışır.
+- MAMI arkadayken ekran açan işler (arama, harita, takvim vb.) için Ayarlar'dan
+  "Diğer uygulamaların üzerinde göster" izni gerekir. Uygulama/adres açma onayı
+  arkadayken gösterilemez; bilgisayara gönderilen komutlar çalışır.
 - Bilgisayarın yanıtı telefona birkaç saniye gecikmeyle gelir.
 - Linux'ta yalnızca ilk kamera (`/dev/video0`) kullanılır.
 - Bazı üreticilerin pil tasarrufu ayarları Android bildirimini geciktirebilir.

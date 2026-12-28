@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+    <!-- "Annemi ara" derken numarayı bulmak için; rehber cihazdan çıkmaz. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <!-- İsteğe bağlı: arkadayken sesli komutla ekran açmak için. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
 
     <application
         android:label="MAMI Asistan"
