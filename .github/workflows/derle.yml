@@ -72,6 +72,10 @@ jobs:
       - run: flutter build apk --release --target-platform android-arm64
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      - name: APK imzasını göster
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: mami-asistan-apk

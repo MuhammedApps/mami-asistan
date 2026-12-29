@@ -12,6 +12,7 @@ DeviceAction? parsePhoneAction(String input, DateTime now) {
   // trLower uzunluğu korur: eşleşme konumları özgün metinde de geçerlidir.
   final low = trLower(text);
   return _timer(low) ??
+      _alarm(low) ??
       _media(low) ??
       _calendar(text, low, now) ??
       _message(text, low) ??
@@ -56,6 +57,21 @@ DeviceAction? _timer(String low) {
   final seconds = m[1] == 'yarım' ? scale ~/ 2 : (n == null ? 0 : n * scale);
   if (seconds < 1 || seconds > 86400) return null;
   return DeviceAction(ActionType.timer, '$seconds');
+}
+
+/// "saat 7'ye alarm kur", "07:30 alarmı kur", "saat yediye alarm kur".
+DeviceAction? _alarm(String low) {
+  final m = RegExp(r'^(?:(?:bana|yarın) )?(?:saat )?(.+?) (?:için )?alarm(?:ı)? kur$')
+      .firstMatch(low);
+  if (m == null) return null;
+  final said = m[1]!.replaceFirst(RegExp(r"['’]?(ya|ye|a|e)$"), '');
+  final clock = RegExp(r'^(\d{1,2})(?:[:. ](\d{2}))?$').firstMatch(said);
+  final hour = clock != null
+      ? int.parse(clock[1]!)
+      : trNumber(said) ?? trNumber(m[1]!);
+  final minute = int.parse(clock?[2] ?? '0');
+  if (hour == null || hour > 23 || minute > 59) return null;
+  return DeviceAction(ActionType.setAlarm, '${two(hour)}:${two(minute)}');
 }
 
 final _mediaPatterns = {

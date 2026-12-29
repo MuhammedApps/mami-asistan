@@ -23,9 +23,7 @@ class Shell extends StatelessWidget {
         Section.tasks => const TasksScreen(),
         Section.reminders => const RemindersScreen(),
         Section.files => const FilesScreen(),
-        Section.research => const ResearchScreen(),
         Section.pdf => const PdfScreen(),
-        Section.device => const DeviceScreen(),
         Section.link => const LinkScreen(),
         Section.settings => const SettingsScreen(),
       };
@@ -192,7 +190,6 @@ List<(IconData, String, VoidCallback)> quickActions(
       (Icons.picture_as_pdf_outlined, 'PDF Yükle', app.openPdfPicker),
       (Icons.photo_camera_outlined, 'Kamera', app.takePhoto),
       (Icons.screenshot_monitor, 'Ekran Analizi', app.screenshot),
-      (Icons.search, 'Araştırma', () => app.go(Section.research)),
       (Icons.qr_code_2, 'Eşleştir', () => app.go(Section.link)),
       (
         Icons.note_add_outlined,

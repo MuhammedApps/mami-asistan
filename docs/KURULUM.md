@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.5.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.6.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -114,8 +114,8 @@ diğerine de geçer. Sonradan değiştirmek veya silmek de ikisine yansır.
 1. Bilgisayarda Cihaz Eşleştirme > **Komut ekle**: cümle `müziği durdur`,
    komut `playerctl pause`.
 2. Telefonda `hey mami` deyin, ardından `müziği durdur`.
-3. `hey mami, bilgisayarda youtube.com aç` da olur. Bu tür işlemler
-   bilgisayarda onay ister (Ayarlar > İzinler'den kapatılabilir).
+3. `hey mami, bilgisayarda youtube.com aç` da olur. Verdiğiniz görevler onay
+   sorulmadan yapılır (Ayarlar > Görevler'den kapatılabilir).
 
 Uyandırma sözcüğü algılanmazsa Ayarlar > Uyandırma sözcüğü alanına
 `asistan` veya `bilgisayar` yazın.
@@ -137,6 +137,10 @@ Telefondayken bilgisayarda dosya açmak için: `bilgisayarda rapor dosyasını a
 Dosya; Masaüstü, Belgeler, İndirilenler, Resimler, Müzik ve Videolar
 klasörlerinde adına göre aranır. Yalnızca belge, resim, ses ve video açılır;
 program ve betik açılmaz. Birden çok benzer dosya varsa en yenisi açılır.
+
+Cihaz kontrolü ve internet araştırması için ayrı ekran yoktur; hepsi sohbetten
+yazılarak veya söylenerek yapılır (örnek: `saat 7'ye alarm kur`,
+`yapay zekayı araştır`).
 
 ## Telefon kamerasını bilgisayarda izleme
 

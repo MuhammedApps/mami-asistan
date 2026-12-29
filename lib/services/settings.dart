@@ -30,8 +30,8 @@ class Settings {
   bool wakeEnabled = true;
   String wakeWord = defaultWakeWord;
 
-  /// Bilgisayar: telefondan gelen cihaz işlemleri onay sormadan yapılsın.
-  bool remoteNoConfirm = false;
+  /// Kullanıcının verdiği görevler onay sorulmadan yapılsın.
+  bool autoRun = true;
 
   /// Bilgisayarda sistem izin listesi olmadığı için uygulama içi izinler.
   bool permissionsAsked = false;
@@ -70,7 +70,7 @@ class Settings {
       lightTheme = j['lightTheme'] as bool? ?? false;
       wakeEnabled = j['wakeEnabled'] as bool? ?? true;
       wakeWord = j['wakeWord'] as String? ?? defaultWakeWord;
-      remoteNoConfirm = j['remoteNoConfirm'] as bool? ?? false;
+      autoRun = j['autoRun'] as bool? ?? true;
       permissionsAsked = j['permissionsAsked'] as bool? ?? false;
       allowMic = j['allowMic'] as bool? ?? true;
       allowCamera = j['allowCamera'] as bool? ?? true;
@@ -98,7 +98,7 @@ class Settings {
       'lightTheme': lightTheme,
       'wakeEnabled': wakeEnabled,
       'wakeWord': wakeWord,
-      'remoteNoConfirm': remoteNoConfirm,
+      'autoRun': autoRun,
       'permissionsAsked': permissionsAsked,
       'allowMic': allowMic,
       'allowCamera': allowCamera,

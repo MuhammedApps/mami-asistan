@@ -53,7 +53,7 @@ class WakeListener {
           if (e.value == _partial) return;
           _partial = e.value;
           _onPartial?.call(e.value);
-          _arm(const Duration(milliseconds: 1500));
+          _arm(const Duration(milliseconds: 800));
         }
       case 'text':
         if (_dictation != null) {

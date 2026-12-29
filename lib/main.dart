@@ -79,7 +79,7 @@ Future<AppState> createState(Directory dir) async {
     device: android ? AndroidDevice() : LinuxDevice(),
     scheduler: android ? AndroidScheduler() : LinuxScheduler(),
     confirm: (_) async => false,
-  );
+  )..autoRun = () => settings.autoRun;
   final captures = CaptureService(Directory('${dir.path}/dosyalar'));
   return AppState(
     controller: controller,

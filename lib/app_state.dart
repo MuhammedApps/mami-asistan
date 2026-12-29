@@ -22,9 +22,7 @@ enum Section {
   tasks('Görevler', Icons.check_box_outlined),
   reminders('Hatırlatıcılar', Icons.notifications_none),
   files('Dosyalar', Icons.folder_open),
-  research('Araştırma', Icons.search),
   pdf('PDF Okuyucu', Icons.picture_as_pdf_outlined),
-  device('Cihaz Kontrolü', Icons.devices_other),
   link('Cihaz Eşleştirme', Icons.qr_code_2),
   settings('Ayarlar', Icons.settings_outlined);
 

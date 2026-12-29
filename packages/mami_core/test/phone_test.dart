@@ -47,6 +47,13 @@ void main() {
     check('zamanlayıcı kur 30 saniye', ActionType.timer, '30');
   });
 
+  test('alarm', () {
+    check("saat 7'ye alarm kur", ActionType.setAlarm, '07:00');
+    check('07:30 alarm kur', ActionType.setAlarm, '07:30');
+    check('saat yediye alarm kur', ActionType.setAlarm, '07:00');
+    check('saat altıya alarm kur', ActionType.setAlarm, '06:00');
+  });
+
   test('takvim', () {
     String at(DateTime d) => d.toIso8601String();
     check('takvime cuma saat üçte dişçi ekle', ActionType.calendar,

@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.5.0)
+## Doğrulama (28 Aralık 2026, sürüm 1.6.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -42,7 +42,7 @@ ama cihazda hiç çalışmadı.
 | İzin ekranı | Sistem izinleri | Uygulama içi anahtarlar | Denenmedi |
 | Ekran görüntüsü analizi | Galeriden seçilir | Araçla alınır | Denenmedi |
 | Hatırlatıcılar | Sistem bildirimi | Yalnızca uygulama açıkken | Mantık testli, bildirim denenmedi |
-| Cihaz işlemleri (onaylı) | uygulama, URL, ses, ayarlar, alarm, fener, pano | uygulama, URL, ses, ayarlar, pano | Onay akışı testli, işlemler denenmedi |
+| Cihaz işlemleri (sohbetten) | uygulama, URL, ses, ayarlar, alarm, fener, pano | uygulama, URL, ses, ayarlar, pano | Onay akışı testli, işlemler denenmedi |
 
 ## Cihaz eşleştirme (telefon ↔ Linux)
 
@@ -73,6 +73,7 @@ yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna 
 - Küre dinlerken gerçek ses düzeyiyle hareket eder; konuşurken Android'de
   kelime ritmiyle, Linux'ta benzetimle hareket eder.
 - Cihaz kontrolünde dosya taşıma/silme yoktur.
+- "Onaysız yap" açıkken yanlış duyulan bir komut da hemen uygulanır.
 - Telefon işleri (arama, SMS, WhatsApp, müzik, yol tarifi, takvim,
   zamanlayıcı) ve bilgisayarda dosya açma gerçek cihazda denenmedi.
 - Arama ve mesaj yalnızca hazırlanır; arama/gönder tuşuna siz basarsınız.

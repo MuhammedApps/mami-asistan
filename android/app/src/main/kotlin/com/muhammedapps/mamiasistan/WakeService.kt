@@ -28,6 +28,9 @@ class WakeService : Service(), RecognitionListener {
         private var instance: WakeService? = null
         private var paused = false
 
+        /** Model bir kez yüklenir; dinleme her açıldığında beklenmez. */
+        private var model: Model? = null
+
         fun setPaused(value: Boolean) {
             paused = value
             // Mikrofon tamamen bırakılır; yoksa sistemin konuşma tanıyıcısı
@@ -71,7 +74,6 @@ class WakeService : Service(), RecognitionListener {
     }
 
     private var speech: SpeechService? = null
-    private var model: Model? = null
     private val main = Handler(Looper.getMainLooper())
     private var destroyed = false
     private var loading = false
@@ -93,17 +95,19 @@ class WakeService : Service(), RecognitionListener {
     }
 
     private fun load() {
+        if (model != null) {
+            if (!paused) startRecording()
+            report("state", "listening")
+            return
+        }
         loading = true
         Thread {
             try {
                 val loaded = Model(unpack(this, MODEL).absolutePath)
                 main.post {
                     loading = false
-                    if (destroyed) {
-                        loaded.close()
-                        return@post
-                    }
                     model = loaded
+                    if (destroyed) return@post
                     if (!paused) startRecording()
                     report("state", "listening")
                 }
@@ -177,8 +181,6 @@ class WakeService : Service(), RecognitionListener {
     override fun onDestroy() {
         destroyed = true
         stopRecording()
-        model?.close()
-        model = null
         instance = null
         report("state", "stopped")
         super.onDestroy()

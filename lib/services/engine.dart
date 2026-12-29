@@ -93,6 +93,10 @@ class LinuxSpeechEngine implements SpeechEngine {
       });
       await Isolate.spawn(_recognize, (port.sendPort, _library, _model));
       if (!await ready.future) {
+        // Model açılamadı; sonraki denemede yeniden yüklensin.
+        _worker = null;
+        _port?.close();
+        _port = null;
         await stop();
         return;
       }
@@ -146,12 +150,9 @@ class LinuxSpeechEngine implements SpeechEngine {
 
   @override
   Future<void> stop() async {
+    // Model bellekte kalır: sonraki dinleme beklemeden başlar.
     _running = false;
     _stopRecording();
-    _worker?.send(null);
-    _worker = null;
-    _port?.close();
-    _port = null;
     _controller.add((type: 'state', value: 'stopped'));
   }
 }

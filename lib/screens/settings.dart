@@ -258,6 +258,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Text('Sesi dene')),
         ),
       ]),
+      block('GÖREVLER', [
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Verdiğim görevleri onaysız yap'),
+            subtitle: const Text(
+                'Telefonda ve bilgisayarda ayrı ayrı ayarlanır. İnternet '
+                'sonucu veya dosya okunan sohbette modelin kendi önerdiği '
+                'işlem yine sorulur.'),
+            value: s.autoRun,
+            onChanged: (v) => _change(app, (s) => s.autoRun = v)),
+      ]),
       block('İZİNLER', [
         if (Platform.isAndroid) ...[
           for (final p in permissionLabels.entries)
@@ -313,15 +324,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _change(app, (s) => p.$3(s, v));
                   app.applyWake();
                 }),
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Telefon işlemlerini onaysız yap'),
-              subtitle: const Text(
-                  'Kapalıyken adres/uygulama açma ve ses ayarı için onay '
-                  'sorulur. Dosya, müzik, mesaj hazırlama ve kendi '
-                  'komutlarınız sorulmaz.'),
-              value: s.remoteNoConfirm,
-              onChanged: (v) => _change(app, (s) => s.remoteNoConfirm = v)),
         ],
       ]),
       if (app.wake != null)

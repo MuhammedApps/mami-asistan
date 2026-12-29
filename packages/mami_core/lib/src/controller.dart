@@ -58,6 +58,9 @@ class AssistantController {
   /// değilse null (yalnızca telefonda dolu).
   Future<String>? Function(String text)? remoteVoice;
 
+  /// Kullanıcının verdiği görevler onay sorulmadan yapılsın mı?
+  bool Function()? autoRun;
+
   /// Durum veya veri değiştiğinde arayüzü uyarır.
   void Function() onChange = () {};
 
@@ -263,9 +266,22 @@ class AssistantController {
   }
 
   /// [confirmed]: kullanıcı bu tür işlemlere önceden izin verdiyse sorulmaz.
+  /// [untrusted]: istek internet sonucu veya dosya okuyan modelden geliyorsa
+  /// "onaysız yap" ayarı açık olsa da sorulur.
   Future<String> performAction(DeviceAction action,
-      {bool confirmed = false}) async {
+      {bool confirmed = false, bool untrusted = false}) async {
     if (!device.supported.contains(action.type)) {
+      final alarm = action.type == ActionType.setAlarm
+          ? RegExp(r'^(\d{1,2})[:.](\d{2})$').firstMatch(action.value)
+          : null;
+      if (alarm != null) {
+        final t = now();
+        var at = DateTime(t.year, t.month, t.day, int.parse(alarm[1]!),
+            int.parse(alarm[2]!));
+        if (!at.isAfter(t)) at = at.add(const Duration(days: 1));
+        await addReminder('Alarm', at);
+        return 'Alarm kuruldu: ${trWhen(at, t)}';
+      }
       // Zamanlayıcısı olmayan cihazda hatırlatıcı aynı işi görür.
       final seconds = int.tryParse(action.value);
       if (action.type == ActionType.timer && seconds != null && seconds > 0) {
@@ -277,7 +293,10 @@ class AssistantController {
           ? 'Dosya açma bilgisayarda çalışır: "bilgisayarda rapor dosyasını aç" deyin.'
           : 'Bu işlem bu cihazda desteklenmiyor.';
     }
-    if (!confirmed && !await confirm(action)) return 'İşlem iptal edildi.';
+    final auto = !untrusted && (autoRun?.call() ?? false);
+    if (!confirmed && !auto && !await confirm(action)) {
+      return 'İşlem iptal edildi.';
+    }
     try {
       return await device.run(action);
     } catch (e) {
@@ -496,7 +515,11 @@ class AssistantController {
         final type = ActionType.values.asNameMap()[arg('type')];
         if (type == null) return {'error': 'Bilinmeyen işlem türü.'};
         return {
-          'result': await performAction(DeviceAction(type, arg('value')))
+          'result': await performAction(DeviceAction(type, arg('value')),
+              untrusted: reply.sources.isNotEmpty ||
+                  (current?.messages.any((m) =>
+                          m.sources.isNotEmpty || m.attachment != null) ??
+                      false))
         };
       default:
         return {'error': 'Bilinmeyen araç.'};
@@ -515,7 +538,9 @@ class AssistantController {
       return;
     }
     try {
-      final found = await research.search(searchQuery(asked.text), quick: true);
+      // Açıkça "araştır" denmişse ikinci kaynak turu da yapılır.
+      final found = await research.search(searchQuery(asked.text),
+          quick: !trLower(asked.text).contains('araştır'));
       if (found.isEmpty) return;
       final top = found.take(6).toList();
       reply.sources = [for (final r in top) r.source];

@@ -320,7 +320,7 @@ class LinkService extends ChangeNotifier {
           if (!isHost || type == null || !settings.allowRemote) return;
           unawaited(controller
               .performAction(DeviceAction(type, '${item['value']}'),
-                  confirmed: settings.remoteNoConfirm || type.direct)
+                  confirmed: type.direct)
               .then(onMessage));
         case 'camera':
           if (!isHost) onCameraRequest();
@@ -356,7 +356,7 @@ class LinkService extends ChangeNotifier {
     final command = parseCommand(text, controller.now());
     if (command is DeviceCommand) {
       return controller.performAction(command.action,
-          confirmed: settings.remoteNoConfirm || command.action.type.direct);
+          confirmed: command.action.type.direct);
     }
     await controller.send(text);
     return controller.current?.messages.last.text ?? '';
