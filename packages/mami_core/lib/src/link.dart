@@ -461,7 +461,12 @@ class LinkGuest {
 
   Future<Snapshot> _base() async {
     try {
-      return snapshotFromJson(jsonDecode(await baseFile.readAsString()));
+      final bytes = await baseFile.readAsBytes();
+      final vault = stores.memory.vault;
+      final text = vault != null && Vault.isSealed(bytes)
+          ? await vault.open(bytes, (await vault.key())!)
+          : utf8.decode(bytes);
+      return snapshotFromJson(jsonDecode(text));
     } catch (_) {
       return snapshotFromJson(null);
     }
@@ -490,7 +495,14 @@ class LinkGuest {
       await applySnapshot(
           stores, merge3(frozen, snapshotOf(stores), remote));
       await baseFile.parent.create(recursive: true);
-      await baseFile.writeAsString(jsonEncode(remote), flush: true);
+      // Kişisel bilgilerin eşitleme kopyası da şifreli tutulur.
+      final vault = stores.memory.vault;
+      final secret = await vault?.key();
+      await baseFile.writeAsBytes(
+          secret == null
+              ? utf8.encode(jsonEncode(remote))
+              : await vault!.seal(jsonEncode(remote), secret),
+          flush: true);
       // Sohbet aktarımı yarıda kalsa da eşitlemenin geri kalanı geçerlidir;
       // sonraki turda yeniden denenir.
       try {

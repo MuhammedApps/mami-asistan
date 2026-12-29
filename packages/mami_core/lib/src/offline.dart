@@ -69,6 +69,54 @@ final _developer = RegExp(r'^(?:mami )?(?:peki )?(?:'
     r'|(?:senin )?(?:geliştiricin|yapımcın|yaratıcın|sahibin|yapanın) kim(?:dir)?'
     r')(?: mami)?$');
 
+class WeatherCommand extends Command {
+  const WeatherCommand(this.cities, {this.tomorrow = false});
+
+  /// Boşsa kayıtlı şehir kullanılır.
+  final List<String> cities;
+  final bool tomorrow;
+}
+
+class SetCityCommand extends Command {
+  const SetCityCommand(this.city);
+  final String city;
+}
+
+WeatherCommand? _weather(String text, String low) {
+  var body = low;
+  var original = text.substring(0, low.length);
+  var tomorrow = false;
+  final day = RegExp(r'(^| )(bugün|yarın)(?= |$)').firstMatch(body);
+  if (day != null) {
+    tomorrow = day[2] == 'yarın';
+    body = body.replaceRange(day.start, day.end, '').trim();
+    original = original.replaceRange(day.start, day.end, '').trim();
+  }
+  final m = RegExp(r'^(?:(.+?) )??(?:hava(?: durumu)?(?: nasıl(?: olacak| olur)?| ne| söyle| kaç derece)?'
+          r'|yağmur yağacak mı)$')
+      .firstMatch(body);
+  // Tek başına "hava" bir soru değildir.
+  if (m == null || body == 'hava') return null;
+  final said = m[1];
+  if (said == null) return WeatherCommand(const [], tomorrow: tomorrow);
+  if (said.split(' ').length > 3 || said == 'dışarıda') {
+    return said == 'dışarıda'
+        ? WeatherCommand(const [], tomorrow: tomorrow)
+        : null;
+  }
+  final spoken = original.substring(0, said.length);
+  return WeatherCommand(placeNames(spoken), tomorrow: tomorrow);
+}
+
+/// "Ankara'da" → "Ankara"; kesme işareti yoksa "ankarada" → önce "ankara".
+List<String> placeNames(String spoken) {
+  final apostrophe = spoken.indexOf(RegExp("['’]"));
+  if (apostrophe > 0) return [spoken.substring(0, apostrophe)];
+  final m = RegExp(r'(da|de|ta|te)$').firstMatch(trLower(spoken));
+  if (m == null || m.start < 3) return [spoken];
+  return [spoken.substring(0, m.start), spoken];
+}
+
 class SetNameCommand extends Command {
   const SetNameCommand(this.name);
   final String name;
@@ -103,6 +151,13 @@ Command? parseCommand(String input, DateTime now) {
   final low = trLower(text).replaceAll(RegExp(r'[?.!]+$'), '').trim();
 
   if (_developer.hasMatch(low)) return const DeveloperCommand();
+  final weather = _weather(text, low);
+  if (weather != null) return weather;
+  final city = RegExp(r"^(?:benim )?şehrim ([a-zçğıöşü]+)$").firstMatch(low);
+  if (city != null && !const {'ne', 'neresi'}.contains(city[1])) {
+    return SetCityCommand(
+        capitalizeName(text.substring(city.end - city[1]!.length, city.end)));
+  }
 
   for (final e in _smallTalk.entries) {
     if (RegExp('^(?:${e.key})\$').hasMatch(low)) {

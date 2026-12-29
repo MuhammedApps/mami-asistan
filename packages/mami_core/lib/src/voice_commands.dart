@@ -139,6 +139,39 @@ CustomCommand? matchCommand(String utterance, List<CustomCommand> commands) {
   return commands.firstWhere((c) => c.phrase == phrase);
 }
 
+/// MAMI konuşurken duyulan cümle "sus" demek mi? Hoparlörden kendi sesi de
+/// duyulduğu için yalnızca tek başına söylenen kısa kalıplar sayılır.
+bool isStopPhrase(String heard) {
+  final t = normalizeSpeech(heard);
+  return const {
+        'dur', 'sus', 'yeter', 'dur artik', 'sus artik', 'tamam dur', //
+        'tamam sus', 'mami dur', 'mami sus', 'hey mami dur', 'hey mami sus',
+      }.contains(t) ||
+      t.endsWith(' mami dur') ||
+      t.endsWith(' mami sus');
+}
+
+/// Sürekli sohbeti bitiren sözler.
+bool endsConversation(String heard) {
+  final t = normalizeSpeech(heard);
+  return isStopPhrase(heard) ||
+      RegExp(r'^(tamam )?(bu kadar|kapat|gorusuruz|hosca kal|tesekkurler|'
+              r'tesekkur ederim|sag ol|sagol|tamam)( mami)?$')
+          .hasMatch(t);
+}
+
+/// Geçmişte başlık ve mesaj metninde arar.
+List<Conversation> searchChats(List<Conversation> chats, String query) {
+  final q = trLower(query.trim());
+  if (q.isEmpty) return chats;
+  return [
+    for (final c in chats)
+      if (trLower(c.title).contains(q) ||
+          c.messages.any((m) => trLower(m.text).contains(q)))
+        c
+  ];
+}
+
 /// "bilgisayarda …" önekinden sonrası ya da "… bilgisayarda aç" cümlesinin
 /// "… aç" hâli; bilgisayar anılmıyorsa null.
 String? stripPcPrefix(String text) {

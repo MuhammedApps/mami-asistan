@@ -120,7 +120,6 @@ void main() {
       'anneme güzel bir mesaj yaz',
       'WhatsApp nedir',
       'devam et',
-      'yarın hava nasıl olacak',
       'listeye süt ekle',
       'beş dakikada makarna nasıl yapılır',
     ]) {

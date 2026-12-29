@@ -27,6 +27,20 @@ class WakeListener {
   void Function(String command) onWake = (_) {};
   void Function() onChange = () {};
 
+  /// MAMI konuşurken "dur" denirse.
+  void Function() onStop = () {};
+  bool _speaking = false;
+  DateTime _quietAfter = DateTime(0);
+
+  /// Konuşma sırasında yalnızca "dur/sus" dinlenir; bitince kendi sesinin
+  /// yankısı komut sanılmasın diye kısa bir süre daha beklenir.
+  set speaking(bool value) {
+    if (_speaking && !value) {
+      _quietAfter = DateTime.now().add(const Duration(milliseconds: 900));
+    }
+    _speaking = value;
+  }
+
   Future<bool> available() => engine.available();
 
   Future<bool> _run() async {
@@ -58,7 +72,9 @@ class WakeListener {
       case 'text':
         if (_dictation != null) {
           _finish(e.value);
-        } else if (!_paused && _wanted) {
+        } else if (_speaking) {
+          if (isStopPhrase(e.value)) onStop();
+        } else if (!_paused && _wanted && DateTime.now().isAfter(_quietAfter)) {
           final result = detector.feed(e.value);
           if (result != null) onWake(result.command);
         }

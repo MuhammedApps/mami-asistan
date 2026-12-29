@@ -60,6 +60,7 @@ class AppState extends ChangeNotifier {
     link?.onCameraRequest = _cameraRequested;
     wake?.onWake = _woke;
     wake?.onChange = notifyListeners;
+    wake?.onStop = stopAll;
   }
 
   final WakeListener? wake;
@@ -78,10 +79,10 @@ class AppState extends ChangeNotifier {
   /// Uygulama konuşurken veya başka bir tanıyıcı mikrofonu kullanırken
   /// kendi motoru durur.
   bool get _enginePaused =>
-      (micActive && (!settings.ownEngine || settings.strongListening)) ||
-      controller.state == AssistantState.speaking;
+      micActive && (!settings.ownEngine || settings.strongListening);
 
   void _changed() {
+    wake?.speaking = controller.state == AssistantState.speaking;
     wake?.pause(_enginePaused);
     refreshKeyIfChanged();
     notifyListeners();
@@ -105,13 +106,16 @@ class AppState extends ChangeNotifier {
   Future<void> _say(String text) async {
     if (!settings.speakReplies || micActive) return;
     controller.setState(AssistantState.speaking);
-    await wake?.pause(true);
+    // "Efendim" derken mikrofon kapanır; yanıt okunurken "dur" dinlenir.
+    final short = text.length < 12;
+    if (short) await wake?.pause(true);
     try {
       await controller.speaker.speak(speakable(text));
     } catch (_) {}
     if (controller.state == AssistantState.speaking) {
       controller.setState(AssistantState.idle);
     }
+    if (short) await wake?.pause(_enginePaused);
   }
 
   static const _window = MethodChannel('mami/window');
@@ -134,8 +138,29 @@ class AppState extends ChangeNotifier {
         wake?.detector.arm();
       }
     } else {
+      _interrupted = false;
       await send(command);
+      await _continue(command);
     }
+  }
+
+  bool _interrupted = false;
+
+  /// Sürekli sohbet: sesli yanıttan sonra bir cümle daha beklenir. Sessizlik,
+  /// "bu kadar" ya da durdurma sohbeti bitirir.
+  Future<void> _continue(String said) async {
+    if (!settings.continuous ||
+        !settings.speakReplies ||
+        _interrupted ||
+        micActive ||
+        section != Section.chat ||
+        endsConversation(said)) {
+      return;
+    }
+    // Telefonda başka uygulama öne geçtiyse dinlemeye devam edilmez.
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (Platform.isAndroid && life != AppLifecycleState.resumed) return;
+    await toggleMic();
   }
 
   Future<void> _pcReply(String reply) async {
@@ -331,10 +356,15 @@ class AppState extends ChangeNotifier {
     wake?.pause(_enginePaused);
     if (!stopped) controller.setState(AssistantState.idle);
     notifyListeners();
-    if (!stopped && heard.trim().isNotEmpty) await send(heard);
+    if (!stopped && heard.trim().isNotEmpty) {
+      _interrupted = false;
+      await send(heard);
+      await _continue(heard);
+    }
   }
 
   Future<void> stopAll() async {
+    _interrupted = true;
     controller.stop();
     if (micActive) await voice.cancel();
   }

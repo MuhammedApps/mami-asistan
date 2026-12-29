@@ -51,6 +51,29 @@ class MainActivity : FlutterActivity() {
         pendingPermissions = null
     }
 
+    private var saving: Pair<ByteArray, MethodChannel.Result>? = null
+
+    /** Yedek dosyasını kullanıcının seçtiği yere yazar. */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != SAVE) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val (bytes, result) = saving ?: return
+        saving = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            result.success(false)
+            return
+        }
+        try {
+            contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("failed", "Yedek yazılamadı: ${e.message}", null)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -148,6 +171,16 @@ class MainActivity : FlutterActivity() {
                                 }
                             }
                         }
+                        "saveFile" -> {
+                            saving = call.argument<ByteArray>("bytes")!! to result
+                            startActivityForResult(
+                                Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType("application/octet-stream")
+                                    .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name")),
+                                SAVE,
+                            )
+                        }
                         "openApp" -> result.success(openApp(value))
                         "openSettings" -> {
                             startActivity(Intent(Settings.ACTION_SETTINGS))
@@ -191,6 +224,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val REQUEST = 71
+        const val SAVE = 72
     }
 
     private val frames = java.util.concurrent.Executors.newSingleThreadExecutor()

@@ -153,11 +153,24 @@ class Shell extends StatelessWidget {
 
 void showHistory(BuildContext context) {
   final app = AppScope.of(context);
+  var query = '';
   showModalBottomSheet<void>(
     context: context,
-    builder: (sheet) => ListenableBuilder(
-      listenable: app,
-      builder: (_, _) => ListView(children: [
+    isScrollControlled: true,
+    builder: (sheet) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+      child: StatefulBuilder(
+        builder: (_, update) => ListenableBuilder(
+          listenable: app,
+          builder: (_, _) => ListView(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            onChanged: (v) => update(() => query = v),
+            decoration: const InputDecoration(
+                hintText: 'Geçmişte ara', prefixIcon: Icon(Icons.search)),
+          ),
+        ),
         ListTile(
             leading: const Icon(Icons.add),
             title: const Text('Yeni sohbet'),
@@ -166,7 +179,7 @@ void showHistory(BuildContext context) {
               app.go(Section.chat);
               Navigator.pop(sheet);
             }),
-        for (final c in app.stores.chats.items)
+        for (final c in searchChats(app.stores.chats.items, query))
           ListTile(
             title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text('${c.messages.length} mesaj'),
@@ -181,6 +194,8 @@ void showHistory(BuildContext context) {
                 onPressed: () => app.controller.deleteConversation(c)),
           ),
       ]),
+        ),
+      ),
     ),
   );
 }

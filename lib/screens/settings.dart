@@ -5,6 +5,7 @@ import 'package:mami_core/mami_core.dart';
 
 import '../app_state.dart';
 import '../services/autostart.dart';
+import '../services/backup_files.dart';
 import '../services/permissions.dart';
 import '../services/settings.dart';
 import '../services/voice.dart';
@@ -230,6 +231,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => _change(app, (s) => s.ownVoice = v)),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            title: const Text('Sürekli sohbet'),
+            subtitle: const Text(
+                'Sesli yanıttan sonra tekrar dinler. Susunca veya "bu kadar" '
+                'deyince biter. Konuşurken "dur" diyebilirsiniz.'),
+            value: s.continuous,
+            onChanged: (v) => _change(app, (s) => s.continuous = v)),
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             title: const Text('Yanıtları sesli oku'),
             value: s.speakReplies,
             onChanged: (v) => _change(app, (s) => s.speakReplies = v)),
@@ -419,6 +428,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onSelectionChanged: (v) => _change(app, (s) => s.animation = v.first),
         ),
       ]),
+      block('YEDEK', [
+        const Text(
+            'Bilgileriniz, notlar, görevler, hatırlatıcılar ve sohbetler parola '
+            'ile şifreli bir dosyaya kaydedilir. Parolayı unutursanız yedek '
+            'açılamaz.'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton(
+              onPressed: () => backupNow(context), child: const Text('Yedek al')),
+          OutlinedButton(
+              onPressed: () => restoreNow(context),
+              child: const Text('Yedekten yükle')),
+        ]),
+      ]),
       block('GİZLİLİK', [
         if (app.stores.chats.memoryOnly || app.stores.chats.locked)
           Text(
@@ -426,8 +449,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'gnome-keyring veya KWallet kurup uygulamayı yeniden açın.',
               style: TextStyle(color: MamiColors.orange)),
         const Text(
-            'Sohbet geçmişi bu cihazda şifreli saklanır ve eşleşen cihazla '
-            'ortaktır. Görevler, notlar ve dosyalar şifrelenmez. '
+            'Sohbetler, bilgileriniz, görevler ve hatırlatıcılar bu cihazda '
+            'şifreli saklanır. Eklediğiniz dosyalar şifrelenmez. '
             'Gemini\'ye mesajlarınız, hafızanız, notlarınız ve '
             'eklediğiniz dosyalar gönderilir.'),
         const SizedBox(height: 8),

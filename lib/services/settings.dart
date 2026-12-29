@@ -49,6 +49,9 @@ class Settings {
 
   /// İnternetli tanıyıcı ve daha güçlü yanıt modeli.
   bool strongListening = true;
+
+  /// Sesli yanıttan sonra tekrar dinle.
+  bool continuous = true;
   bool strongAnswers = true;
 
   Future<void> load() async {
@@ -84,6 +87,7 @@ class Settings {
       ownEngine = j['ownEngine'] as bool? ?? true;
       ownVoice = j['ownVoice'] as bool? ?? true;
       strongListening = j['strongListening'] as bool? ?? true;
+      continuous = j['continuous'] as bool? ?? true;
       strongAnswers = j['strongAnswers'] as bool? ?? true;
     } catch (_) {}
   }
@@ -114,6 +118,7 @@ class Settings {
       'ownEngine': ownEngine,
       'ownVoice': ownVoice,
       'strongListening': strongListening,
+      'continuous': continuous,
       'strongAnswers': strongAnswers,
     }));
   }

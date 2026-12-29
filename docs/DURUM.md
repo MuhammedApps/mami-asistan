@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.7.1)
+## Doğrulama (28 Aralık 2026, sürüm 1.8.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -77,7 +77,11 @@ yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna 
   gelmesi gerçek cihazda denenmedi; bazı telefonların pil tasarrufu dinlemeyi
   durdurabilir. Kilit ekranında uygulama açılmaz.
 - Güçlü yanıt modelinin ücretsiz kotası azdır; dolunca hafif model yanıtlar.
-- "Beni Tanı" bilgileri cihazda şifresiz saklanır.
+- Konuşurken "dur" duyulması hoparlör sesine bağlıdır; yüksek seste
+  duyulmayabilir. Gerçek cihazda denenmedi.
+- Güvenli kasa yoksa (bazı Linux kurulumları) bilgiler ve görevler şifresiz
+  kalır. Eklenen dosyalar her zaman şifresizdir.
+- Hava durumu Open-Meteo'dan alınır; şehir adı gönderilir.
 - "Onaysız yap" açıkken yanlış duyulan bir komut da hemen uygulanır.
 - Telefon işleri (arama, SMS, WhatsApp, müzik, yol tarifi, takvim,
   zamanlayıcı) ve bilgisayarda dosya açma gerçek cihazda denenmedi.

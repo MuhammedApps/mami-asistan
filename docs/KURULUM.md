@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.7.1-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.8.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -151,6 +151,13 @@ yazılarak veya söylenerek yapılır (örnek: `saat 7'ye alarm kur`,
 - **Güçlü dinleme** ve **Güçlü yanıt** internet kullanır; Ayarlar'dan kapatılır.
 - **Beni Tanı** bölümüne (veya `benim adım …`, `bunu unutma: …` diyerek)
   yazdıklarınız kalıcıdır. Uygulamayı kaldırırsanız silinir.
+
+## Sohbet, hava durumu ve yedek
+
+- Sesli yanıttan sonra MAMI yeniden dinler; susunca veya `bu kadar` deyince biter.
+- Konuşurken `dur`, `sus` ya da `hey mami dur` deyin.
+- `Ankara'da hava nasıl`; bir kez `şehrim Ankara` derseniz `hava nasıl` yeter.
+- Ayarlar > Yedek: parola korumalı dosya alın ve geri yükleyin.
 
 ## Telefon kamerasını bilgisayarda izleme
 

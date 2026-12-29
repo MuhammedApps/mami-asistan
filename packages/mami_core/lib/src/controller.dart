@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'documents.dart';
+import 'backup.dart';
 import 'gemini.dart';
 import 'history.dart';
 import 'models.dart';
@@ -11,6 +12,7 @@ import 'platform.dart';
 import 'research.dart';
 import 'stores.dart';
 import 'turkish.dart';
+import 'weather.dart';
 
 enum AssistantState { idle, listening, thinking, speaking }
 
@@ -29,7 +31,11 @@ class AssistantController {
     DateTime Function()? clock,
     this.fast,
     this.webSearch,
-  }) : now = clock ?? DateTime.now;
+    WeatherService? weather,
+  })  : now = clock ?? DateTime.now,
+        weather = weather ?? WeatherService();
+
+  final WeatherService weather;
 
   final Stores stores;
   final GeminiClient gemini;
@@ -261,6 +267,16 @@ class AssistantController {
             confirmed: true);
         return 'Beni $developerName adında bir genç geliştirdi. '
             'Beni geliştirenin web sitesi bu: $developerSite';
+      case WeatherCommand(:final cities, :final tomorrow):
+        final places = cities.isNotEmpty ? cities : [userCity];
+        if (places.first.isEmpty) {
+          return 'Hangi şehir? "Ankara\'da hava nasıl" deyin ya da bir kez '
+              '"şehrim Ankara" diye kaydedin.';
+        }
+        return weather.report(places, tomorrow: tomorrow);
+      case SetCityCommand(:final city):
+        await _setFact(_cityPrefix, city);
+        return 'Şehrinizi $city olarak kaydettim.';
       case SetNameCommand(:final name):
         await setUserName(name);
         return 'Memnun oldum $name. Adınızı kaydettim.';
@@ -400,25 +416,44 @@ class AssistantController {
       stores.memory.items.where((m) => !m.isNote).toList();
 
   static const _namePrefix = 'Adım ';
+  static const _cityPrefix = 'Şehrim ';
 
-  String get userName {
+  String _fact(String prefix) {
     for (final m in facts.reversed) {
-      if (m.text.startsWith(_namePrefix)) {
-        return m.text.substring(_namePrefix.length).trim();
+      if (m.text.startsWith(prefix)) {
+        return m.text.substring(prefix.length).trim();
       }
     }
     return '';
   }
 
-  Future<void> setUserName(String name) async {
+  String get userName => _fact(_namePrefix);
+  String get userCity => _fact(_cityPrefix);
+
+  Future<void> _setFact(String prefix, String value) async {
     stores.memory.items
-        .removeWhere((m) => !m.isNote && m.text.startsWith(_namePrefix));
-    if (name.trim().isEmpty) {
+        .removeWhere((m) => !m.isNote && m.text.startsWith(prefix));
+    if (value.trim().isEmpty) {
       onChange();
       await stores.memory.save();
     } else {
-      await remember('$_namePrefix${name.trim()}');
+      await remember('$prefix${value.trim()}');
     }
+  }
+
+  Future<void> setUserName(String name) => _setFact(_namePrefix, name);
+
+  /// Yedekten ekler ve gelecekteki hatırlatıcıların bildirimlerini kurar.
+  Future<int> restore(List<int> bytes, String password) async {
+    final result = await restoreBackup(stores, bytes, password);
+    for (final r in result.reminders) {
+      if (r.fired || !r.at.isAfter(now())) continue;
+      try {
+        await scheduler.schedule(r);
+      } catch (_) {}
+    }
+    onChange();
+    return result.added;
   }
 
   Future<void> forget(MemoryItem m) async {

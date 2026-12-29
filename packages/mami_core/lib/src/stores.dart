@@ -37,7 +37,11 @@ class Vault {
 /// Cihazda tek bir JSON dosyasında tutulan liste. Yazma atomiktir
 /// (geçici dosya + yeniden adlandırma); bozuk dosya yedeklenir.
 class JsonList<T> {
-  JsonList(this.file, this._fromJson, this._toJson, {this.vault});
+  JsonList(this.file, this._fromJson, this._toJson,
+      {this.vault, this.plainFallback = false});
+
+  /// Güvenli kasa yoksa kayıt kaybolmasın diye düz metin yazılır.
+  final bool plainFallback;
 
   /// Doluysa dosya şifreli tutulur.
   final Vault? vault;
@@ -58,7 +62,7 @@ class JsonList<T> {
     items.clear();
     locked = false;
     final secret = await vault?.key();
-    memoryOnly = vault != null && secret == null;
+    memoryOnly = vault != null && secret == null && !plainFallback;
     if (!await file.exists()) return;
     try {
       final bytes = await file.readAsBytes();
@@ -88,8 +92,8 @@ class JsonList<T> {
       final guard = vault;
       if (guard != null) {
         final secret = await guard.key();
-        if (locked || secret == null) return;
-        bytes = await guard.seal(text, secret);
+        if (locked || (secret == null && !plainFallback)) return;
+        if (secret != null) bytes = await guard.seal(text, secret);
       }
       await file.parent.create(recursive: true);
       final tmp = File('${file.path}.tmp');
@@ -100,7 +104,8 @@ class JsonList<T> {
 }
 
 class Stores {
-  /// [vault] verilirse sohbet geçmişi şifreli saklanır.
+  /// [vault] verilirse sohbetler, bilgiler, görevler ve hatırlatıcılar
+  /// şifreli saklanır.
   Stores(Directory dir, {Vault? vault})
       : chats = JsonList(File('${dir.path}/sohbetler.json'),
             Conversation.fromJson, (c) => c.toJson(),
@@ -108,11 +113,14 @@ class Stores {
         deletedChats = JsonList(File('${dir.path}/silinen_sohbetler.json'),
             (j) => j['id'] as String, (id) => {'id': id}),
         tasks = JsonList(
-            File('${dir.path}/gorevler.json'), Task.fromJson, (t) => t.toJson()),
+            File('${dir.path}/gorevler.json'), Task.fromJson, (t) => t.toJson(),
+            vault: vault, plainFallback: true),
         reminders = JsonList(File('${dir.path}/hatirlaticilar.json'),
-            Reminder.fromJson, (r) => r.toJson()),
+            Reminder.fromJson, (r) => r.toJson(),
+            vault: vault, plainFallback: true),
         memory = JsonList(File('${dir.path}/hafiza.json'), MemoryItem.fromJson,
-            (m) => m.toJson()),
+            (m) => m.toJson(),
+            vault: vault, plainFallback: true),
         commands = JsonList(File('${dir.path}/komutlar.json'),
             CustomCommand.fromJson, (c) => c.toJson());
 
