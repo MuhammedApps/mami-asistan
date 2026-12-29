@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../services/capture.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
+import 'camera_panel.dart';
 import 'chat.dart';
 import 'link.dart';
 import 'lists.dart';
@@ -42,7 +43,18 @@ class Shell extends StatelessWidget {
       },
       child: Focus(
         autofocus: true,
-        child: width >= 820 ? _desktop(context, app, width) : _mobile(context, app),
+        child: Stack(children: [
+          Positioned.fill(
+              child: width >= 820
+                  ? _desktop(context, app, width)
+                  : _mobile(context, app)),
+          // Bilgisayarda kamera, ekranı kapatmayan küçük bir pencerede açılır.
+          if (app.cameraPanel)
+            Positioned.fill(
+              child: CameraPanel(app.captures,
+                  onPhoto: app.attachPhoto, onClose: app.closeCamera),
+            ),
+        ]),
       ),
     );
   }

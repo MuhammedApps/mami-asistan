@@ -244,6 +244,7 @@ class AppState extends ChangeNotifier {
   int? battery;
   bool micActive = false;
   bool showInput = false;
+  bool cameraPanel = false;
   final _timers = <Timer>[];
 
   Stores get stores => controller.stores;
@@ -403,13 +404,29 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> attachFile() => _attach(captures.pickFile);
+  /// Telefonda tam ekran kamera; bilgisayarda küçük kare pencere.
   Future<void> takePhoto() async {
-    if (!Platform.isAndroid && !settings.allowCamera) {
-      toast('Kamera izni kapalı (Ayarlar > İzinler).');
+    if (!Platform.isAndroid) {
+      if (!settings.allowCamera) {
+        toast('Kamera izni kapalı (Ayarlar > İzinler).');
+        return;
+      }
+      cameraPanel = true;
+      notifyListeners();
       return;
     }
     await _attach(() async => navigatorKey.currentState?.push<Attachment>(
         MaterialPageRoute(builder: (_) => CameraScreen(captures))));
+  }
+
+  void attachPhoto(Attachment photo) {
+    _attach(() async => photo);
+    toast('Fotoğraf sohbete eklendi.');
+  }
+
+  void closeCamera() {
+    cameraPanel = false;
+    notifyListeners();
   }
 
   Future<void> screenshot() async {

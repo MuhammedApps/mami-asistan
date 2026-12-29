@@ -61,6 +61,22 @@ void main() {
     }
   });
 
+  testWidgets('bilgisayarda kamera küçük pencerede açılır', (tester) async {
+    await open(tester, const Size(1366, 768));
+    await app.takePhoto();
+    await tester.pump();
+    await tester.pump();
+    final close = find.byTooltip('Kamerayı kapat');
+    expect(close, findsOneWidget);
+    // Ekranı kapatmaz: sohbet görünür kalır.
+    expect(find.text('Size nasıl yardımcı olabilirim?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(close);
+    await tester.pump();
+    await tester.pump();
+    expect(close, findsNothing);
+  });
+
   testWidgets('klavye düğmesi mobilde yazı alanını açar', (tester) async {
     await open(tester, const Size(360, 740));
     expect(find.byType(TextField), findsNothing);

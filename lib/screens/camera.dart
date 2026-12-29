@@ -1,14 +1,9 @@
-import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:mami_core/mami_core.dart';
 
 import '../services/capture.dart';
 
-/// Canlı kamera görüntüsü; "Çek" o anki kareyi ek olarak döndürür.
+/// Telefonda tam ekran canlı kamera (bilgisayarda CameraPanel kullanılır); "Çek" o anki kareyi ek olarak döndürür.
 /// Ekran kapanınca kamera bırakılır.
 class CameraScreen extends StatefulWidget {
   const CameraScreen(this.captures, {super.key});
@@ -21,15 +16,12 @@ class CameraScreen extends StatefulWidget {
 class _CameraScreenState extends State<CameraScreen>
     with WidgetsBindingObserver {
   CameraController? _phone;
-  Process? _ffmpeg;
-  final _frame = ValueNotifier<Uint8List?>(null);
   List<CameraDescription> _cameras = const [];
   int _index = 0;
   String? _error;
   bool _taking = false;
 
-  bool get _ready =>
-      _phone?.value.isInitialized == true || _frame.value != null;
+  bool get _ready => _phone?.value.isInitialized == true;
 
   @override
   void initState() {
@@ -37,7 +29,7 @@ class _CameraScreenState extends State<CameraScreen>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => cameraActive.value = true);
-    Platform.isAndroid ? _startPhone() : _startDesktop();
+    _startPhone();
   }
 
   Future<void> _startPhone() async {
@@ -61,40 +53,6 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _startDesktop() async {
-    try {
-      final process = await Process.start('ffmpeg', [
-        '-hide_banner', '-loglevel', 'error', '-f', 'v4l2', //
-        '-i', '/dev/video0', '-vf', "scale='min(1280,iw)':-2,fps=12",
-        '-q:v', '5', '-f', 'mjpeg', 'pipe:1'
-      ]);
-      if (!mounted) {
-        process.kill();
-        return;
-      }
-      _ffmpeg = process;
-      unawaited(process.stderr.drain<void>());
-      final splitter = JpegSplitter();
-      process.stdout.listen((chunk) {
-        final frames = splitter.add(chunk);
-        if (frames.isEmpty || !mounted) return;
-        final first = _frame.value == null;
-        _frame.value = frames.last;
-        if (first) setState(() {});
-      });
-      unawaited(process.exitCode.then((code) {
-        if (mounted) {
-          setState(() {
-            _frame.value = null;
-            _error = 'Kameraya erişilemedi (/dev/video0).';
-          });
-        }
-      }));
-    } on ProcessException {
-      if (mounted) setState(() => _error = 'Kamera için "ffmpeg" paketini kurun.');
-    }
-  }
-
   Future<void> _switch() async {
     final old = _phone;
     setState(() => _phone = null);
@@ -107,9 +65,7 @@ class _CameraScreenState extends State<CameraScreen>
     if (_taking) return;
     setState(() => _taking = true);
     try {
-      final bytes = Platform.isAndroid
-          ? await (await _phone!.takePicture()).readAsBytes()
-          : _frame.value!;
+      final bytes = await (await _phone!.takePicture()).readAsBytes();
       final file = await widget.captures.saveBytes('foto.jpg', bytes);
       if (mounted) Navigator.pop(context, file);
     } catch (e) {
@@ -125,7 +81,7 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Arka planda kamera açık bırakılmaz.
-    if (Platform.isAndroid && state == AppLifecycleState.paused && mounted) {
+    if (state == AppLifecycleState.paused && mounted) {
       Navigator.pop(context);
     }
   }
@@ -135,9 +91,7 @@ class _CameraScreenState extends State<CameraScreen>
     WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => cameraActive.value = false);
-    _ffmpeg?.kill();
     _phone?.dispose();
-    _frame.dispose();
     super.dispose();
   }
 
@@ -156,14 +110,7 @@ class _CameraScreenState extends State<CameraScreen>
               ? Text(_error!, textAlign: TextAlign.center)
               : !_ready
                   ? const CircularProgressIndicator()
-                  : Platform.isAndroid
-                      ? CameraPreview(_phone!)
-                      : ValueListenableBuilder(
-                          valueListenable: _frame,
-                          builder: (context, frame, _) => frame == null
-                              ? const SizedBox()
-                              : Image.memory(frame, gaplessPlayback: true),
-                        ),
+                  : CameraPreview(_phone!),
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         floatingActionButton: _ready && _error == null

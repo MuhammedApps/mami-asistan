@@ -1,0 +1,12 @@
+mediapipe==0.10.21
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+protobuf==4.25.9
+absl-py
+attrs
+flatbuffers
+packaging
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib
+altgraph
+setuptools

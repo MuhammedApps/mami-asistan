@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.9.0)
+## Doğrulama (29 Aralık 2026, sürüm 1.10.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -31,7 +31,8 @@ ama cihazda hiç çalışmadı.
 | Türkçe sesli yanıt | Kendi sesi (Piper) | Kendi sesi (Piper) | Ses üretimi derlemede sınanır; cihazda dinlenmedi |
 | Araştırma | ✔ | ✔ | Mantık testli (sahte sunucu) |
 | PDF / DOCX / metin analizi | ✔ | ✔ | DOCX çıkarımı testli; PDF denenmedi |
-| Canlı kamera | Uygulama içi | ffmpeg | Kare ayırma testli, kamera denenmedi |
+| Canlı kamera | Tam ekran | Küçük kare pencere (ffmpeg) | Kare ayırma testli, kamera denenmedi |
+| Röntgen efekti (eğlence) | Yok | Küçük kare pencere | Örnek videoyla denendi, gerçek kamerayla denenmedi |
 | Uyandırma sözcüğü | Vosk, çevrimdışı | Vosk, uygulama açıkken | Sözcük süzme testli, mikrofon denenmedi |
 | Telefon kamerasını bilgisayarda izleme | gönderir | gösterir | Kare aktarımı testli, kamera denenmedi |
 | Telefondan sesli komut | gönderir | yürütür | Eşleştirme ve özel komut testli |

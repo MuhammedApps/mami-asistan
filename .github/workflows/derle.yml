@@ -97,12 +97,16 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter build linux --release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Paketle
         run: |
           out=mami-asistan-linux-x64
           mkdir "$out"
           cp -r build/linux/x64/release/bundle "$out/bundle"
           tools/fetch_models.sh "$out/bundle/data/models"
+          tools/xray/build.sh "$out/bundle"
           pip download -q vosk==0.3.45 --no-deps --only-binary=:all: \
             --platform manylinux2010_x86_64 -d "$RUNNER_TEMP/vosk"
           unzip -q -j "$RUNNER_TEMP"/vosk/*.whl vosk/libvosk.so -d "$out/bundle/lib"

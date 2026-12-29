@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.9.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.10.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -168,6 +168,18 @@ yazılarak veya söylenerek yapılır (örnek: `saat 7'ye alarm kur`,
 - Ayarlar > İzinler > **Dosya klasörü**'nden bir klasör seçin (Android,
   İndirilenler ana klasörünü seçtirmez), sonra `rapor dosyasını aç` deyin.
 - `günlük özet` deyin ya da Ayarlar > Sabah özeti'ni açın.
+
+## Kamera ve röntgen efekti (yalnız bilgisayar)
+
+- **Kamera** düğmesi ekranın küçük bir karesinde pencere açar; başlığından
+  sürükleyebilirsiniz. **Çek** görüntüyü sohbete ekler.
+- **Normal / Röntgen** ile kip değiştirilir. Röntgen ilk açılışta birkaç
+  saniye hazırlanır.
+- Kutuyu fareyle sürükleyin ya da baş ve işaret parmağınızı birleştirerek
+  taşıyın. İki elle sıkıştırınca boyutu değişir. İki kutu da açılabilir.
+- Görüntü bilgisayarınızdan çıkmaz. Bu bir eğlence efektidir; kemikler çizimdir,
+  gerçek röntgen değildir.
+- Röntgen için MediaPipe (Apache 2.0) ve OpenCV pakete dahildir.
 
 ## Telefon kamerasını bilgisayarda izleme
 
