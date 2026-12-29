@@ -50,7 +50,8 @@ jobs:
   android:
     runs-on: ubuntu-22.04
     env:
-      KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+      # İkinci ad: anahtar GitHub formundaki örnek adla kaydedilmiş.
+      KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 || secrets.YOUR_SECRET_NAME }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
