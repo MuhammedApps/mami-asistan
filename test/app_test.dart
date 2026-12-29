@@ -65,7 +65,8 @@ void main() {
     await open(tester, const Size(1366, 768));
     await app.takePhoto();
     await tester.pump();
-    await tester.pump();
+    // Süreç başlatmanın bıraktığı sıfır süreli zamanlayıcı çalışsın.
+    await tester.pump(const Duration(milliseconds: 100));
     final close = find.byTooltip('Kamerayı kapat');
     expect(close, findsOneWidget);
     // Ekranı kapatmaz: sohbet görünür kalır.
@@ -73,7 +74,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(close);
     await tester.pump();
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(close, findsNothing);
   });
 
