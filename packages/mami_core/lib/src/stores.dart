@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 
+import 'library.dart';
 import 'models.dart';
 
 /// Dosyayı AES-256-GCM ile şifreler. [key] base64url 32 bayt; güvenli kasa
@@ -149,6 +150,9 @@ class Stores {
         memory = JsonList(File('${dir.path}/hafiza.json'), MemoryItem.fromJson,
             (m) => m.toJson(),
             vault: vault, plainFallback: true),
+        books = JsonList(
+            File('${dir.path}/kitaplar.json'), Book.fromJson, (b) => b.toJson(),
+            vault: vault, plainFallback: true),
         commands = JsonList(File('${dir.path}/komutlar.json'),
             CustomCommand.fromJson, (c) => c.toJson());
 
@@ -157,6 +161,7 @@ class Stores {
   final JsonList<Task> tasks;
   final JsonList<Reminder> reminders;
   final JsonList<MemoryItem> memory;
+  final JsonList<Book> books;
   final JsonList<CustomCommand> commands;
 
   Future<void> load() async {
@@ -167,6 +172,7 @@ class Stores {
       reminders.load(),
       memory.load(),
       commands.load(),
+      books.load(),
     ]);
   }
 }

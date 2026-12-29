@@ -4,18 +4,23 @@ Kamerayı okur, yüz ve elleri bilgisayarda takip eder (görüntü hiçbir yere
 gönderilmez), küçük kare pencerelerin içine çizim kemik bindirir ve kareleri
 stdout'a MJPEG olarak yazar. Bu bir eğlence efektidir, gerçek röntgen değildir.
 
-stdin komutları: "move X Y" (0-1), "size S" (0.2-1), "count N" (1-2).
-stdin kapanınca program çıkar.
+Kipler: xray (röntgen), effect (el efektleri), book (kitaplık hareketleri).
+stdin komutları: "mode K", "skeleton 0|1"; röntgen için "move X Y" (0-1),
+"size S" (0.2-1), "count N" (1-2). Arayüze olaylar stderr'e "@" ile başlayan
+satırlar olarak yazılır. stdin kapanınca program çıkar.
 """
 
 import argparse
 import os
 import sys
 import threading
+import time
 import types
 
 import cv2
 import numpy as np
+
+from effects import BookControls, Effects
 
 SIZE = 640
 
@@ -48,9 +53,18 @@ class Boxes:
         self.items = [Box()]
         self.grab = None  # (kutu, dx, dy)
         self.lock = threading.Lock()
+        self.mode = "xray"
+        self.skeleton = False
 
     def command(self, line):
         parts = line.split()
+        if len(parts) == 2 and parts[0] == "mode":
+            if parts[1] in ("xray", "effect", "book"):
+                self.mode = parts[1]
+            return
+        if len(parts) == 2 and parts[0] == "skeleton":
+            self.skeleton = parts[1] == "1"
+            return
         try:
             name, values = parts[0], [float(v) for v in parts[1:]]
             if not all(np.isfinite(values)):
@@ -355,14 +369,16 @@ class Tracker:
             static_image_mode=still, max_num_hands=4,
             min_detection_confidence=0.5, min_tracking_confidence=0.5)
 
-    def __call__(self, frame):
+    def __call__(self, frame, faces=True):
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
         def points(found):
             return [np.array([[p.x * SIZE, p.y * SIZE] for p in m.landmark],
                              np.float32) for m in found or []]
 
-        return (points(self.face.process(rgb).multi_face_landmarks),
+        # Yüz takibi yalnız röntgende gerekir.
+        found = self.face.process(rgb).multi_face_landmarks if faces else None
+        return (points(found),
                 points(self.hand.process(rgb).multi_hand_landmarks))
 
 
@@ -380,7 +396,10 @@ def main():
     if args.selftest:
         frame = np.full((SIZE, SIZE, 3), 90, np.uint8)
         faces, hands = Tracker(still=True)(frame)
-        ok, jpg = cv2.imencode(".jpg", render(frame, faces, hands, [Box()]))
+        image = render(frame, faces, hands, [Box()])
+        image, _ = Effects().apply(image, hands, 0.0)
+        image, _ = BookControls().apply(image, hands, 0.0)
+        ok, jpg = cv2.imencode(".jpg", image)
         out.write(jpg.tobytes())
         out.flush()
         return 0 if ok else 1
@@ -404,16 +423,29 @@ def main():
 
     threading.Thread(target=commands, daemon=True).start()
     tracker = Tracker()
+    effects, books, mode = Effects(), BookControls(), None
     try:
         while not stop.is_set():
             ok, frame = camera.read()
             if not ok:
                 return 2
             frame = square(cv2.flip(frame, 1))
-            faces, hands = tracker(frame)
-            boxes.gesture(hands)
-            with boxes.lock:
-                image = render(frame, faces, hands, boxes.items)
+            if mode != boxes.mode:
+                mode = boxes.mode
+                effects, books = Effects(), BookControls()
+            faces, hands = tracker(frame, faces=mode == "xray")
+            events = []
+            if mode == "effect":
+                effects.show_skeleton = boxes.skeleton
+                image, events = effects.apply(frame, hands, time.monotonic())
+            elif mode == "book":
+                image, events = books.apply(frame, hands, time.monotonic())
+            else:
+                boxes.gesture(hands)
+                with boxes.lock:
+                    image = render(frame, faces, hands, boxes.items)
+            if events:
+                os.write(2, "".join(f"\n@{e}\n" for e in events).encode())
             ok, jpg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 82])
             if ok:
                 out.write(jpg.tobytes())

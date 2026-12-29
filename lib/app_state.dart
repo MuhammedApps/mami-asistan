@@ -419,6 +419,13 @@ class AppState extends ChangeNotifier {
         MaterialPageRoute(builder: (_) => CameraScreen(captures))));
   }
 
+  /// Kitap özeti gibi metinleri, ayar ne olursa olsun istek üzerine okur.
+  Future<void> readAloud(String text) async {
+    try {
+      await controller.speaker.speak(speakable(text));
+    } catch (_) {}
+  }
+
   void attachPhoto(Attachment photo) {
     _attach(() async => photo);
     toast('Fotoğraf sohbete eklendi.');

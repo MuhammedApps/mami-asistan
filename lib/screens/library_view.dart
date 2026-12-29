@@ -1,0 +1,315 @@
+import 'package:flutter/material.dart';
+import 'package:mami_core/mami_core.dart';
+
+import '../app_state.dart';
+import '../widgets/dialogs.dart';
+
+/// Kamera görüntüsünün üzerindeki sanal kitaplık. El hareketi olaylarıyla
+/// ([handle]) ya da fareyle kullanılır. Konumlar 0-1 arasıdır.
+class LibraryView extends StatefulWidget {
+  const LibraryView(this.app, {super.key});
+  final AppState app;
+
+  @override
+  State<LibraryView> createState() => LibraryViewState();
+}
+
+class LibraryViewState extends State<LibraryView> {
+  static const _perPage = 6;
+  int _shelfPage = 0;
+  Book? _open;
+  int _page = 0; // 0: özet, 1: notlar
+  bool _busy = false;
+  Offset? _pointer;
+
+  AppState get app => widget.app;
+  List<Book> get books => app.stores.books.items;
+  int get _pages => books.isEmpty ? 1 : (books.length + _perPage - 1) ~/ _perPage;
+
+  /// Raftaki [i]. yerin kare içindeki alanı (3 sütun, 2 satır).
+  static Rect slot(int i) =>
+      Rect.fromLTWH(0.05 + (i % 3) * 0.31, 0.16 + (i ~/ 3) * 0.34, 0.28, 0.31);
+
+  /// Yardımcıdan gelen olay: "select x y", "swipe left", "thumb" ...
+  void handle(String event) {
+    final parts = event.split(' ');
+    Offset? at() {
+      final x = double.tryParse(parts.length > 1 ? parts[1] : '');
+      final y = double.tryParse(parts.length > 2 ? parts[2] : '');
+      return x == null || y == null || x < 0 ? null : Offset(x, y);
+    }
+
+    switch (parts.first) {
+      case 'point':
+        setState(() => _pointer = at());
+      case 'select':
+        final p = at();
+        if (p != null && _open == null) _selectAt(p);
+      case 'swipe':
+        _turn(parts.last == 'left' ? 1 : -1);
+      case 'thumb':
+        if (_open != null) _summarize(read: true);
+      case 'fist':
+        setState(() => _open = null);
+    }
+  }
+
+  void _selectAt(Offset p) {
+    final first = _shelfPage * _perPage;
+    for (var i = 0; i < _perPage && first + i < books.length; i++) {
+      if (slot(i).contains(p)) {
+        _openBook(books[first + i]);
+        return;
+      }
+    }
+  }
+
+  void _openBook(Book book) => setState(() {
+        _open = book;
+        _page = 0;
+      });
+
+  void _turn(int step) => setState(() {
+        if (_open != null) {
+          _page = (_page + step) % 2;
+        } else {
+          _shelfPage = (_shelfPage + step) % _pages;
+        }
+      });
+
+  Future<void> _summarize({bool read = false}) async {
+    final book = _open;
+    if (book == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _page = 0;
+    });
+    try {
+      if (book.summary.isEmpty) {
+        final reply = await app.controller.ask(summaryPrompt(book));
+        if (reply.isEmpty) throw const FormatException('Yanıt boş geldi.');
+        book.summary = reply;
+        await app.stores.books.save();
+      }
+      if (read) await app.readAloud(book.summary);
+    } catch (e) {
+      app.toast('Özet alınamadı: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _add() async {
+    final line = await textDialog(context, 'Kitap ekle',
+        hint: 'Kitap adı - Yazar');
+    final book = line == null ? null : parseBookLine(line);
+    if (book == null) return;
+    await _save(book.title, book.author);
+  }
+
+  Future<void> _save(String title, String author) async {
+    books.add(Book(id: newId(), title: title, author: author));
+    await app.stores.books.save();
+    if (mounted) setState(() => _shelfPage = _pages - 1);
+  }
+
+  Future<void> _recommend() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final reply = await app.controller.ask(recommendPrompt(books));
+      final found = parseRecommendations(reply, books);
+      if (!mounted) return;
+      if (found.isEmpty) {
+        app.toast('Öneri alınamadı.');
+        return;
+      }
+      final chosen = await showDialog<({String title, String author})>(
+          context: context,
+          builder: (context) => SimpleDialog(
+                title: const Text('Öneriler (dokunarak rafa ekleyin)'),
+                children: [
+                  for (final b in found)
+                    SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, b),
+                        child: Text('${b.title} - ${b.author}')),
+                ],
+              ));
+      if (chosen != null) await _save(chosen.title, chosen.author);
+    } catch (e) {
+      app.toast('Öneri alınamadı: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _note() async {
+    final book = _open;
+    final text = await textDialog(context, 'Kitaba not ekle');
+    if (book == null || text == null || text.trim().isEmpty) return;
+    book.notes.add(text.trim());
+    await app.stores.books.save();
+    if (mounted) setState(() => _page = 1);
+  }
+
+  Future<void> _delete() async {
+    final book = _open;
+    if (book == null) return;
+    final ok = await confirmDialog(
+        context, 'Kitabı sil', '"${book.title}" ve notları silinsin mi?',
+        ok: 'Sil');
+    if (!ok) return;
+    books.remove(book);
+    await app.stores.books.save();
+    if (mounted) {
+      setState(() {
+        _open = null;
+        _shelfPage = 0;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final side = box.biggest.shortestSide;
+        return Stack(children: [
+          if (_open == null) ..._shelf(side) else _reader(_open!),
+          if (_busy)
+            const Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: LinearProgressIndicator()),
+          if (_pointer case final p?)
+            Positioned(
+              left: p.dx * side - 9,
+              top: p.dy * side - 9,
+              child: const IgnorePointer(
+                  child: Icon(Icons.circle_outlined,
+                      size: 18, color: Colors.cyanAccent)),
+            ),
+        ]);
+      });
+
+  List<Widget> _shelf(double side) {
+    final first = _shelfPage * _perPage;
+    return [
+      Positioned(
+        left: 4,
+        right: 4,
+        top: 2,
+        child: Row(children: [
+          _button(Icons.add, 'Kitap ekle', _add),
+          _button(Icons.auto_awesome, 'Kitap öner', _recommend),
+          const Spacer(),
+          if (_pages > 1) ...[
+            _button(Icons.chevron_left, 'Önceki raf', () => _turn(-1)),
+            _button(Icons.chevron_right, 'Sonraki raf', () => _turn(1)),
+          ],
+        ]),
+      ),
+      if (books.isEmpty)
+        const Center(
+            child: Text('Raf boş.\nKitap ekleyin ya da öneri isteyin.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: Colors.white, backgroundColor: Colors.black54))),
+      for (var i = 0; i < _perPage && first + i < books.length; i++)
+        Positioned(
+          left: slot(i).left * side,
+          top: slot(i).top * side,
+          width: slot(i).width * side,
+          height: slot(i).height * side,
+          child: _cover(books[first + i], slot(i)),
+        ),
+    ];
+  }
+
+  Widget _cover(Book book, Rect area) {
+    final hue = (book.title.codeUnits.fold(0, (a, b) => a + b) * 37) % 360;
+    final hot = _pointer != null && area.contains(_pointer!);
+    return GestureDetector(
+      onTap: () => _openBook(book),
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+            color: HSLColor.fromAHSL(0.9, hue.toDouble(), 0.45, 0.28).toColor(),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+                color: hot ? Colors.cyanAccent : Colors.white24,
+                width: hot ? 2 : 1)),
+        child: Column(children: [
+          Expanded(
+              child: Center(
+                  child: Text(book.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700)))),
+          Text(book.author,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 9)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _reader(Book book) {
+    final text = _page == 0
+        ? (book.summary.isEmpty
+            ? 'Özet için başparmağınızı kaldırın ya da ✨ düğmesine basın.'
+            : '${book.summary}\n\n(Yapay zekâ özeti; hata içerebilir.)')
+        : (book.notes.isEmpty
+            ? 'Henüz not yok.'
+            : book.notes.map((n) => '• $n').join('\n'));
+    return Positioned.fill(
+      child: ColoredBox(
+        color: const Color(0xD9001820),
+        child: Column(children: [
+          Row(children: [
+            _button(Icons.arrow_back, 'Rafa koy',
+                () => setState(() => _open = null)),
+            Expanded(
+                child: Text(book.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w700))),
+            _button(Icons.auto_awesome, 'Özetle', () => _summarize()),
+            _button(Icons.volume_up, 'Özeti oku',
+                () => _summarize(read: true)),
+            _button(Icons.note_add, 'Not ekle', _note),
+            _button(Icons.delete_outline, 'Kitabı sil', _delete),
+          ]),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(10),
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(text,
+                    style: const TextStyle(color: Colors.white, fontSize: 12)),
+              ),
+            ),
+          ),
+          TextButton(
+              onPressed: () => _turn(1),
+              child: Text(_page == 0 ? 'Notlar ›' : '‹ Özet')),
+        ]),
+      ),
+    );
+  }
+
+  Widget _button(IconData icon, String tip, VoidCallback onPressed) =>
+      IconButton(
+          tooltip: tip,
+          onPressed: onPressed,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          padding: EdgeInsets.zero,
+          style: IconButton.styleFrom(backgroundColor: Colors.black54),
+          icon: Icon(icon, size: 17, color: Colors.white));
+}

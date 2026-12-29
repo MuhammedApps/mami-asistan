@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (29 Aralık 2026, sürüm 1.10.0)
+## Doğrulama (29 Aralık 2026, sürüm 1.11.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -32,6 +32,8 @@ ama cihazda hiç çalışmadı.
 | Araştırma | ✔ | ✔ | Mantık testli (sahte sunucu) |
 | PDF / DOCX / metin analizi | ✔ | ✔ | DOCX çıkarımı testli; PDF denenmedi |
 | Canlı kamera | Tam ekran | Küçük kare pencere (ffmpeg) | Kare ayırma testli, kamera denenmedi |
+| El hareketi efektleri | Yok | Küçük kare pencere | Yapay el noktaları ve örnek videoyla denendi, gerçek kamerayla denenmedi |
+| Sanal kitaplık (özet, not, öneri) | Yok | Küçük kare pencere | Arayüz testli; özet ve öneri API anahtarı ister |
 | Röntgen efekti (eğlence) | Yok | Küçük kare pencere | Örnek videoyla denendi, gerçek kamerayla denenmedi |
 | Uyandırma sözcüğü | Vosk, çevrimdışı | Vosk, uygulama açıkken | Sözcük süzme testli, mikrofon denenmedi |
 | Telefon kamerasını bilgisayarda izleme | gönderir | gösterir | Kare aktarımı testli, kamera denenmedi |

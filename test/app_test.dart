@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mami_asistan/theme.dart';
 import 'package:mami_asistan/app_state.dart';
 import 'package:mami_asistan/main.dart';
+import 'package:mami_asistan/screens/library_view.dart';
 import 'package:mami_asistan/services/device.dart';
 import 'package:mami_asistan/services/voice.dart';
 import 'package:mami_core/mami_core.dart';
@@ -76,6 +77,34 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(close, findsNothing);
+  });
+
+  testWidgets('kitaplık el hareketi olaylarıyla kullanılır', (tester) async {
+    app.stores.books.items.add(Book(
+        id: '1', title: 'Deneme Kitabı', author: 'Yazar', notes: ['ilk not']));
+    final key = GlobalKey<LibraryViewState>();
+    await tester.pumpWidget(MaterialApp(
+        home: Center(
+            child: SizedBox(
+                width: 260,
+                height: 260,
+                child: Material(child: LibraryView(key: key, app))))));
+    expect(find.text('Deneme Kitabı'), findsOneWidget);
+
+    key.currentState!.handle('point 0.15 0.30');
+    key.currentState!.handle('select 0.15 0.30');
+    await tester.pump();
+    expect(find.byTooltip('Rafa koy'), findsOneWidget);
+
+    key.currentState!.handle('swipe left');
+    await tester.pump();
+    expect(find.text('• ilk not'), findsOneWidget);
+
+    key.currentState!.handle('fist');
+    key.currentState!.handle('point -1 -1');
+    await tester.pump();
+    expect(find.byTooltip('Kitap ekle'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('klavye düğmesi mobilde yazı alanını açar', (tester) async {

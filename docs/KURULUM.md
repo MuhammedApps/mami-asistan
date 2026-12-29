@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.10.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.11.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -180,6 +180,27 @@ yazılarak veya söylenerek yapılır (örnek: `saat 7'ye alarm kur`,
 - Görüntü bilgisayarınızdan çıkmaz. Bu bir eğlence efektidir; kemikler çizimdir,
   gerçek röntgen değildir.
 - Röntgen için MediaPipe (Apache 2.0) ve OpenCV pakete dahildir.
+
+### Efekt kipi
+
+| Hareket | Sonuç |
+|---|---|
+| Açık avuç | Ateş |
+| İki açık avuç | Mühür çemberi |
+| Başparmak + işaret birleşik (tek/iki el) | Küre / büyütülebilir küre |
+| Yumruktan açık avuca | Patlama |
+| İki işaret parmağı | Şimşek |
+| Tek işaret parmağı | Havada iz |
+| Yumruğu tutmak | Asistanı susturur |
+
+**21 noktayı göster** el iskeletini açar.
+
+### Kitap kipi
+
+Parmak birleştirerek kitap seçin, açık eli hızlıca yana kaydırarak sayfa
+(özet/notlar) ya da raf değiştirin, başparmağı kaldırınca özet okunur, yumruk
+kitabı rafa koyar. Her şey fareyle de yapılır. Özet ve öneri yapay zekâdan
+gelir, hata içerebilir. Kitaplar cihazda şifreli saklanır ve yedeğe girer.
 
 ## Telefon kamerasını bilgisayarda izleme
 

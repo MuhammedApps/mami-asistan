@@ -8,6 +8,7 @@ work=$(mktemp -d)
 python3 -m venv "$work/venv"
 # --no-deps: mediapipe'ın gereksiz jax/sounddevice bağımlılıkları alınmaz.
 "$work/venv/bin/pip" install -q --no-deps -r "$src/requirements.txt"
+(cd "$src" && PYTHONDONTWRITEBYTECODE=1 "$work/venv/bin/python" test_gestures.py)
 "$work/venv/bin/pyinstaller" --noconfirm --log-level WARN --name xray \
   --distpath "$dest" --workpath "$work/build" --specpath "$work" \
   --collect-data mediapipe --collect-binaries mediapipe \

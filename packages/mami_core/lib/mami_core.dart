@@ -7,6 +7,7 @@ export 'src/documents.dart';
 export 'src/files.dart';
 export 'src/gemini.dart';
 export 'src/history.dart';
+export 'src/library.dart';
 export 'src/link.dart';
 export 'src/models.dart';
 export 'src/offline.dart';

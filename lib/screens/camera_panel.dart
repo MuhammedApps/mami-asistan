@@ -1,25 +1,38 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
+import '../app_state.dart';
 import '../services/capture.dart';
 import '../theme.dart';
+import 'library_view.dart';
 
-/// Röntgen yardımcısı, uygulamanın yanındaki "xray" klasöründedir.
+enum CameraMode {
+  normal('Normal', null),
+  xray('Röntgen', 'xray'),
+  effect('Efekt', 'effect'),
+  book('Kitap', 'book');
+
+  const CameraMode(this.label, this.helper);
+  final String label;
+
+  /// Yardımcı programdaki kip adı; null ise ffmpeg kullanılır.
+  final String? helper;
+}
+
+/// Kamera yardımcısı, uygulamanın yanındaki "xray" klasöründedir.
 String xrayPath() =>
     '${File(Platform.resolvedExecutable).parent.path}/xray/xray';
 
 /// Bilgisayarda ekranın yalnız küçük bir karesini kaplayan kamera penceresi.
-/// Normal görüntü ile "röntgen efekti" arasında geçiş yapılır.
+/// Normal görüntü, röntgen, el efektleri ve kitaplık arasında geçiş yapılır.
 class CameraPanel extends StatefulWidget {
-  const CameraPanel(this.captures,
-      {super.key, required this.onPhoto, required this.onClose});
-  final CaptureService captures;
-  final ValueChanged<Attachment> onPhoto;
-  final VoidCallback onClose;
+  const CameraPanel(this.app, {super.key});
+  final AppState app;
 
   @override
   State<CameraPanel> createState() => _CameraPanelState();
@@ -30,7 +43,9 @@ class _CameraPanelState extends State<CameraPanel> {
   final _frame = ValueNotifier<Uint8List?>(null);
   Process? _process;
   int _run = 0;
-  bool _xray = false;
+  CameraMode _mode = CameraMode.normal;
+  bool _skeleton = false;
+  final _library = GlobalKey<LibraryViewState>();
   bool _twoBoxes = false;
   double _size = 0.55;
   String? _error;
@@ -59,9 +74,9 @@ class _CameraPanelState extends State<CameraPanel> {
       });
     }
     if (!mounted || run != _run) return;
-    final xray = _xray;
+    final helper = _mode.helper != null;
     try {
-      final process = xray
+      final process = helper
           ? await Process.start(xrayPath(), const [])
           : await Process.start('ffmpeg', [
               '-hide_banner', '-loglevel', 'error', '-f', 'v4l2', //
@@ -74,7 +89,15 @@ class _CameraPanelState extends State<CameraPanel> {
         return;
       }
       _process = process;
-      unawaited(process.stderr.drain<void>());
+      // Yardımcının "@" ile başlayan satırları el hareketi olaylarıdır.
+      process.stderr
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
+          .listen((line) {
+        if (line.startsWith('@') && mounted && run == _run) {
+          _event(line.substring(1));
+        }
+      });
       unawaited(process.stdin.done.then<void>((_) {}, onError: (_) {}));
       final splitter = JpegSplitter();
       process.stdout.listen((chunk) {
@@ -83,37 +106,61 @@ class _CameraPanelState extends State<CameraPanel> {
           _frame.value = frames.last;
         }
       });
-      if (xray) {
-        _send('count ${_twoBoxes ? 2 : 1}');
-        if (!_twoBoxes) _send('size $_size');
-      }
+      if (helper) _configure();
       unawaited(process.exitCode.then((_) {
         if (!mounted || run != _run) return;
         _frame.value = null;
-        setState(() => _error = xray
-            ? 'Röntgen efekti açılamadı. Kamerayı başka bir uygulama '
+        setState(() => _error = helper
+            ? 'Kamera kipi açılamadı. Kamerayı başka bir uygulama '
                 'kullanıyor olabilir.'
             : 'Kameraya erişilemedi (/dev/video0).');
       }));
     } on ProcessException {
       if (mounted && run == _run) {
-        setState(() => _error = xray
-            ? 'Röntgen bileşeni çalıştırılamadı.'
+        setState(() => _error = helper
+            ? 'Kamera bileşeni çalıştırılamadı.'
             : 'Kamera için "ffmpeg" paketini kurun.');
       }
     }
   }
 
   void _send(String command) {
-    if (_xray) _process?.stdin.writeln(command);
+    if (_mode.helper != null) _process?.stdin.writeln(command);
+  }
+
+  void _configure() {
+    _send('mode ${_mode.helper}');
+    _send('skeleton ${_skeleton ? 1 : 0}');
+    _send('count ${_twoBoxes ? 2 : 1}');
+    if (!_twoBoxes) _send('size $_size');
+  }
+
+  void _event(String event) {
+    if (_mode == CameraMode.effect && event == 'mute') {
+      unawaited(widget.app.stopAll());
+    } else if (_mode == CameraMode.book) {
+      _library.currentState?.handle(event);
+    }
+  }
+
+  void _select(CameraMode mode) {
+    if (mode == _mode) return;
+    // Yardımcı zaten açıksa yalnız kip değişir; kamera kapanıp açılmaz.
+    final running = _mode.helper != null && _process != null && _error == null;
+    setState(() => _mode = mode);
+    if (running && mode.helper != null) {
+      _configure();
+    } else {
+      unawaited(_start());
+    }
   }
 
   Future<void> _take() async {
     final bytes = _frame.value;
     if (bytes == null) return;
     try {
-      final file = await widget.captures.saveBytes('foto.jpg', bytes);
-      widget.onPhoto(file);
+      final file = await widget.app.captures.saveBytes('foto.jpg', bytes);
+      widget.app.attachPhoto(file);
     } catch (e) {
       if (mounted) setState(() => _error = 'Fotoğraf alınamadı: $e');
     }
@@ -133,7 +180,7 @@ class _CameraPanelState extends State<CameraPanel> {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         // Pencerenin küçük bir bölümü: kısa kenarın yarısını geçmez.
         final side = (box.biggest.shortestSide * 0.46).clamp(260.0, 420.0);
-        final height = side + (_xray ? 180 : 110);
+        final height = side + (_mode == CameraMode.xray ? 190 : 140);
         final maxX = (box.maxWidth - side - 8).clamp(8.0, double.infinity);
         final maxY = (box.maxHeight - height - 8).clamp(8.0, double.infinity);
         final wanted = _position ?? Offset(maxX - 8, maxY - 60);
@@ -172,7 +219,7 @@ class _CameraPanelState extends State<CameraPanel> {
                   const Spacer(),
                   IconButton(
                       tooltip: 'Kamerayı kapat',
-                      onPressed: widget.onClose,
+                      onPressed: widget.app.closeCamera,
                       icon: const Icon(Icons.close, size: 18)),
                 ]),
               ),
@@ -181,21 +228,25 @@ class _CameraPanelState extends State<CameraPanel> {
           SizedBox(width: side, height: side, child: _view(side)),
           if (_xrayAvailable)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Normal')),
-                  ButtonSegment(value: true, label: Text('Röntgen')),
-                ],
-                selected: {_xray},
-                onSelectionChanged: (s) {
-                  _xray = s.first;
-                  unawaited(_start());
-                },
-              ),
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(spacing: 4, children: [
+                for (final mode in CameraMode.values)
+                  ChoiceChip(
+                    label: Text(mode.label,
+                        style: const TextStyle(fontSize: 11)),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                    visualDensity: VisualDensity.compact,
+                    showCheckmark: false,
+                    selected: _mode == mode,
+                    onSelected: (_) => _select(mode),
+                  ),
+              ]),
             ),
-          if (_xray) _boxControls(),
+          if (_mode == CameraMode.xray) _boxControls(),
+          if (_mode == CameraMode.effect) _effectControls(),
+          if (_mode == CameraMode.book) _hint(
+              'Parmak birleştir: kitap seç · El kaydır: sayfa\n'
+              'Başparmak: özeti oku · Yumruk: rafa koy'),
           Padding(
             padding: const EdgeInsets.all(8),
             child: ValueListenableBuilder<Uint8List?>(
@@ -209,7 +260,32 @@ class _CameraPanelState extends State<CameraPanel> {
         ]),
       );
 
-  Widget _view(double side) => ColoredBox(
+  Widget _view(double side) => Stack(children: [
+        Positioned.fill(child: _video(side)),
+        if (_mode == CameraMode.book)
+          Positioned.fill(child: LibraryView(key: _library, widget.app)),
+      ]);
+
+  Widget _hint(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 10.5, color: MamiColors.muted)),
+      );
+
+  Widget _effectControls() => Column(children: [
+        _hint('Avuç: ateş · İki avuç: mühür · Parmak birleştir: küre\n'
+            'Yumruk→avuç: patlama · İki işaret parmağı: şimşek\n'
+            'Tek işaret: iz · Yumruğu tut: sustur'),
+        TextButton(
+            onPressed: () {
+              setState(() => _skeleton = !_skeleton);
+              _send('skeleton ${_skeleton ? 1 : 0}');
+            },
+            child: Text(_skeleton ? 'İskeleti gizle' : '21 noktayı göster')),
+      ]);
+
+  Widget _video(double side) => ColoredBox(
         color: Colors.black,
         child: _error != null
             ? Center(
@@ -234,17 +310,17 @@ class _CameraPanelState extends State<CameraPanel> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                               const CircularProgressIndicator(),
-                              if (_xray) ...const [
+                              if (_mode.helper != null) ...const [
                                 SizedBox(height: 10),
-                                Text('Röntgen efekti hazırlanıyor…',
+                                Text('Hazırlanıyor…',
                                     style: TextStyle(color: Colors.white)),
                               ],
                             ]))
                       // Normal görüntü yalnız ekranda aynalanır; çekilen
-                      // fotoğraftaki yazılar düz kalır. Röntgen karesi
+                      // fotoğraftaki yazılar düz kalır. Diğer kip kareleri
                       // yardımcıdan zaten aynalı gelir.
                       : Transform.flip(
-                          flipX: !_xray,
+                          flipX: _mode.helper == null,
                           child: Image.memory(frame,
                               width: side,
                               height: side,

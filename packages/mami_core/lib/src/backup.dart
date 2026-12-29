@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 
 import 'history.dart';
+import 'library.dart';
 import 'models.dart';
 import 'stores.dart';
 
@@ -31,6 +32,7 @@ Future<List<int>> createBackup(Stores s, String password) async {
     'tasks': [for (final t in s.tasks.items) t.toJson()],
     'reminders': [for (final r in s.reminders.items) r.toJson()],
     'chats': [for (final c in s.chats.items) chatJson(c)],
+    'books': [for (final b in s.books.items) b.toJson()],
   });
   final random = Random.secure();
   final salt = List.generate(16, (_) => random.nextInt(256));
@@ -75,10 +77,16 @@ Future<({int added, List<Reminder> reminders})> restoreBackup(
   merge(s.tasks.items, 'tasks', Task.fromJson, (t) => t.id);
   final reminders =
       merge(s.reminders.items, 'reminders', Reminder.fromJson, (r) => r.id);
+  merge(s.books.items, 'books', Book.fromJson, (b) => b.id);
   final chats = s.chats.items.length;
   await mergeChats(s, data['chats'] as List? ?? const []);
   added += s.chats.items.length - chats;
   await Future.wait(
-      [s.memory.save(), s.tasks.save(), s.reminders.save()]);
+      [
+    s.memory.save(),
+    s.tasks.save(),
+    s.reminders.save(),
+    s.books.save()
+  ]);
   return (added: added, reminders: reminders);
 }

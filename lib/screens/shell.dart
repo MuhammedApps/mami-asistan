@@ -51,8 +51,7 @@ class Shell extends StatelessWidget {
           // Bilgisayarda kamera, ekranı kapatmayan küçük bir pencerede açılır.
           if (app.cameraPanel)
             Positioned.fill(
-              child: CameraPanel(app.captures,
-                  onPhoto: app.attachPhoto, onClose: app.closeCamera),
+              child: CameraPanel(app),
             ),
         ]),
       ),
