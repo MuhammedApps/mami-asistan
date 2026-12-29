@@ -8,6 +8,10 @@ import 'package:http/io_client.dart';
 /// Ücretsiz katmanda sunulan varsayılan modeller. Ayarlardan değiştirilebilir.
 /// En az "düşünen" ve en hızlı yanıt veren model varsayılandır.
 const geminiDefaultModel = 'gemini-3.5-flash-lite';
+
+/// "Güçlü yanıt" açıkken kullanılan model; ücretsiz kotası azdır, dolunca
+/// hafif modellere geçilir.
+const geminiStrongModel = 'gemini-3.8-flash';
 const geminiSuggestedModels = [
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
@@ -103,7 +107,11 @@ class GeminiClient {
     GeminiException? failure;
     var reconnected = false;
     for (var i = 0; i < attempts.length; i++) {
-      if (i == chain.length) await Future<void>.delayed(retryDelay);
+      if (i == chain.length) {
+        // Kota hatasında aynı modele yeniden istek gönderilmez.
+        if (failure?.kind == GeminiErrorKind.quota) break;
+        await Future<void>.delayed(retryDelay);
+      }
       if (epoch != _epoch) return;
       var received = false;
       try {
@@ -125,12 +133,17 @@ class GeminiClient {
         // Yedek model bu anahtarda yoksa atlanır, asıl hata korunur.
         final missingSpare =
             e.kind == GeminiErrorKind.model && attempts[i] != chain.first;
-        if (e.kind != GeminiErrorKind.server && !missingSpare) {
+        final next = e.kind == GeminiErrorKind.server ||
+            e.kind == GeminiErrorKind.quota;
+        if (!next && !missingSpare) {
           // Yedekte kota dolduysa kullanıcıya asıl neden söylenir.
           if (attempts[i] != chain.first && failure != null) continue;
           rethrow;
         }
-        if (!missingSpare) failure = e;
+        // Kullanıcıya seçtiği modelin hatası söylenir.
+        if (!missingSpare && (attempts[i] == chain.first || failure == null)) {
+          failure = e;
+        }
       }
     }
     throw failure!;

@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.6.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.7.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -141,6 +141,16 @@ program ve betik açılmaz. Birden çok benzer dosya varsa en yenisi açılır.
 Cihaz kontrolü ve internet araştırması için ayrı ekran yoktur; hepsi sohbetten
 yazılarak veya söylenerek yapılır (örnek: `saat 7'ye alarm kur`,
 `yapay zekayı araştır`).
+
+## Sürekli dinleme ve Beni Tanı
+
+- Uygulama açıldığında "Hey MAMI" dinlemesi başlar. Telefonda uygulamayı
+  kapatsanız da sürer ve duyunca uygulamayı açar; bunun için Ayarlar >
+  İzinler'den **Diğer uygulamaların üzerinde göster** iznini verin. Telefon
+  yeniden başlarsa uygulamayı bir kez açın. Kilit ekranında açılmaz.
+- **Güçlü dinleme** ve **Güçlü yanıt** internet kullanır; Ayarlar'dan kapatılır.
+- **Beni Tanı** bölümüne (veya `benim adım …`, `bunu unutma: …` diyerek)
+  yazdıklarınız kalıcıdır. Uygulamayı kaldırırsanız silinir.
 
 ## Telefon kamerasını bilgisayarda izleme
 

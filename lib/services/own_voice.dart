@@ -33,21 +33,36 @@ class OwnVoiceInput implements VoiceInput {
 }
 
 /// Ayara göre kendi motorunu veya sistemin/Gemini'nin tanıyıcısını kullanır.
+/// Güçlü (internetli) tanıyıcı açıksa ve internet varsa onu, değilse MAMI'nin
+/// kendi motorunu kullanır. Güçlü tanıyıcı hata verirse de kendi motoruna döner.
 class SwitchingVoiceInput implements VoiceInput {
-  SwitchingVoiceInput(this.useOwn, this.own, this.system);
-  final bool Function() useOwn;
+  SwitchingVoiceInput(this.useSystem, this.own, this.system);
+  final Future<bool> Function() useSystem;
   final VoiceInput own, system;
   VoiceInput? _active;
+  bool _cancelled = false;
 
   @override
-  Future<String> listen({void Function(String partial)? onPartial}) =>
-      (_active = useOwn() ? own : system).listen(onPartial: onPartial);
+  Future<String> listen({void Function(String partial)? onPartial}) async {
+    _cancelled = false;
+    if (await useSystem()) {
+      try {
+        return await (_active = system).listen(onPartial: onPartial);
+      } catch (_) {
+        if (_cancelled) return '';
+      }
+    }
+    return (_active = own).listen(onPartial: onPartial);
+  }
 
   @override
   Future<void> finish() async => _active?.finish();
 
   @override
-  Future<void> cancel() async => _active?.cancel();
+  Future<void> cancel() async {
+    _cancelled = true;
+    await _active?.cancel();
+  }
 }
 
 /// MAMI'nin kendi sesi (Piper "fahrettin", erkek). Cihazda üretilir; iki

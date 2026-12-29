@@ -254,6 +254,21 @@ class AssistantController {
       case RememberCommand(:final text, :final isNote):
         await remember(text, isNote: isNote);
         return isNote ? 'Not kaydedildi.' : 'Bunu hafızama aldım.';
+      case SetNameCommand(:final name):
+        await setUserName(name);
+        return 'Memnun oldum $name. Adınızı kaydettim.';
+      case AboutMeCommand(:final nameOnly):
+        if (nameOnly) {
+          return userName.isEmpty
+              ? 'Adınızı henüz bilmiyorum. "Benim adım …" diyebilirsiniz.'
+              : 'Adınız $userName.';
+        }
+        if (facts.isEmpty) {
+          return 'Henüz bir şey kaydetmediniz. "Bunu unutma: …" diyebilirsiniz.';
+        }
+        return 'Sizin hakkınızda bildiklerim:\n${[
+          for (final m in facts) '• ${m.text}'
+        ].join('\n')}';
       case CalculateCommand(:final expression, :final result):
         return '$expression = ${formatNumber(result)}';
       case DeviceCommand(:final action):
@@ -368,6 +383,35 @@ class AssistantController {
     stores.memory.items.add(MemoryItem(id: newId(), text: text, isNote: isNote));
     onChange();
     await stores.memory.save();
+  }
+
+  // ------------------------------------------------------ Beni tanı
+
+  /// Kalıcı kişisel bilgiler. Sohbet silinse de durur; yalnızca kullanıcı
+  /// siler. Ad da "Adım …" bilgisi olarak saklanır, böylece cihazlar paylaşır.
+  List<MemoryItem> get facts =>
+      stores.memory.items.where((m) => !m.isNote).toList();
+
+  static const _namePrefix = 'Adım ';
+
+  String get userName {
+    for (final m in facts.reversed) {
+      if (m.text.startsWith(_namePrefix)) {
+        return m.text.substring(_namePrefix.length).trim();
+      }
+    }
+    return '';
+  }
+
+  Future<void> setUserName(String name) async {
+    stores.memory.items
+        .removeWhere((m) => !m.isNote && m.text.startsWith(_namePrefix));
+    if (name.trim().isEmpty) {
+      onChange();
+      await stores.memory.save();
+    } else {
+      await remember('$_namePrefix${name.trim()}');
+    }
   }
 
   Future<void> forget(MemoryItem m) async {

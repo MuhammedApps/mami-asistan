@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
 import '../app_state.dart';
+import '../services/autostart.dart';
 import '../services/permissions.dart';
 import '../services/settings.dart';
 import '../services/voice.dart';
@@ -21,7 +22,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _key = TextEditingController();
-  final _name = TextEditingController();
   bool _init = false;
   String? _status;
   List<String> _models = geminiSuggestedModels;
@@ -47,7 +47,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onResume: () => _loadPermissions(permissionStatus()));
     }
     final app = AppScope.of(context);
-    _name.text = app.settings.userName;
     final speaker = app.controller.speaker;
     if (speaker is AndroidSpeaker) {
       speaker.turkishVoices().then((v) {
@@ -65,7 +64,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _lifecycle?.dispose();
     _key.dispose();
-    _name.dispose();
     super.dispose();
   }
 
@@ -111,7 +109,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final app = AppScope.of(context);
     final s = app.settings;
     final hasKey = app.hasKey ?? false;
-    final facts = app.stores.memory.items.where((m) => !m.isNote).toList();
     final models = {..._models, s.model}.toList();
 
     Widget block(String title, List<Widget> children) => gap(Panel(
@@ -162,7 +159,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
         if (_status != null) Text(_status!),
         const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Güçlü yanıt'),
+            subtitle: const Text(
+                'Gemini 3.8 Flash. Daha iyi yanıtlar, biraz daha yavaş; ücretsiz '
+                'kota dolunca hafif modele geçer.'),
+            value: s.strongAnswers,
+            onChanged: (v) => _change(app, (s) => s.strongAnswers = v)),
+        if (!s.strongAnswers) DropdownButtonFormField<String>(
           key: ValueKey(s.model),
           initialValue: s.model,
           isExpanded: true,
@@ -194,6 +199,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: TextStyle(color: MamiColors.muted, fontSize: 12)),
       ]),
       block('SESLİ AYARLAR', [
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Güçlü dinleme (internet)'),
+            subtitle: const Text(
+                'Komutları telefonda Google, bilgisayarda Gemini tanır. İnternet '
+                'yoksa kendi motoru devreye girer. "Hey MAMI" her zaman '
+                'cihazda dinlenir.'),
+            value: s.strongListening,
+            onChanged: (v) => _change(app, (s) => s.strongListening = v)),
+        if (Platform.isLinux)
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Bilgisayar açılınca MAMI başlasın'),
+              value: autostartEnabled(),
+              onChanged: (v) => _change(app, (_) => setAutostart(v))),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('MAMI\'nin kendi dinleme motoru'),
@@ -387,11 +407,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onSelectionChanged: (v) => app.setLightTheme(v.first),
         ),
         const SizedBox(height: 10),
-        TextField(
-            controller: _name,
-            onChanged: (v) => _change(app, (s) => s.userName = v.trim()),
-            decoration: const InputDecoration(labelText: 'Adınız')),
-        const SizedBox(height: 10),
         const Text('Animasyonlar (eski bilgisayarda "Az" veya "Kapalı")'),
         const SizedBox(height: 6),
         SegmentedButton<AnimationLevel>(
@@ -403,20 +418,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           selected: {s.animation},
           onSelectionChanged: (v) => _change(app, (s) => s.animation = v.first),
         ),
-      ]),
-      block('HAFIZA', [
-        if (facts.isEmpty)
-          Text('Kayıtlı bilgi yok. "Bunu hatırla: …" diyebilirsiniz.',
-              style: TextStyle(color: MamiColors.muted)),
-        for (final m in facts)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(m.text),
-            trailing: IconButton(
-                tooltip: 'Unut',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => app.controller.forget(m)),
-          ),
       ]),
       block('GİZLİLİK', [
         if (app.stores.chats.memoryOnly || app.stores.chats.locked)

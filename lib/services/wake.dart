@@ -20,7 +20,7 @@ class WakeListener {
   String? error;
 
   Completer<String>? _dictation;
-  Timer? _timeout;
+  Timer? _timeout, _retry;
   String _partial = '';
   void Function(String)? _onPartial;
 
@@ -37,7 +37,7 @@ class WakeListener {
         error = 'Bu derlemede Türkçe dinleme modeli yok.';
         return false;
       }
-      await engine.start();
+      await engine.start(detector.word);
       return true;
     } catch (e) {
       error = '$e';
@@ -69,6 +69,11 @@ class WakeListener {
         error = e.value;
         running = false;
         if (_dictation != null) _finish(_partial);
+        // Dinleme sabit kalsın: mikrofon koparsa yeniden denenir.
+        _retry?.cancel();
+        _retry = Timer(const Duration(seconds: 5), () {
+          if (_wanted) unawaited(_run());
+        });
         onChange();
     }
   }
@@ -76,7 +81,13 @@ class WakeListener {
   Future<void> start(String word) async {
     detector.word = word;
     _wanted = true;
-    await _run();
+    if (await _run()) {
+      try {
+        final heard = await engine.pending();
+        final result = heard == null ? null : detector.feed(heard);
+        if (result != null) onWake(result.command);
+      } catch (_) {}
+    }
     onChange();
   }
 

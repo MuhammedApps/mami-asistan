@@ -2,6 +2,14 @@
 String trLower(String s) =>
     s.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
 
+/// "muhammed ali" → "Muhammed Ali" (i → İ).
+String capitalizeName(String name) => [
+      for (final w in name.trim().split(' '))
+        if (w.isNotEmpty)
+          '${w[0] == 'i' ? 'İ' : w[0] == 'ı' ? 'I' : w[0].toUpperCase()}'
+              '${w.substring(1)}'
+    ].join(' ');
+
 const trMonths = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', //
   'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',

@@ -61,9 +61,8 @@ void main() {
     expect(jsonEncode(h.requests.single), isNot(contains('test-key')));
   });
 
-  test('kota dolunca uyarır, tekrar denemez', () async {
-    h = await Harness.create(replies: [
-      () => http.StreamedResponse(
+  test('kota dolunca diğer modelleri dener, sonra uyarır', () async {
+    http.StreamedResponse full() => http.StreamedResponse(
           Stream.value(utf8.encode(jsonEncode({
             'error': {
               'message': 'quota',
@@ -72,13 +71,14 @@ void main() {
               ]
             }
           }))),
-          429)
-    ]);
+          429);
+    h = await Harness.create(replies: [full, full, full]);
     await h.controller.send('Bir şey anlat');
     expect(h.lastReply, contains('37 saniye'));
     expect(h.lastReply, contains('ücretli plana otomatik geçmez'));
     expect(h.controller.warning, isNotNull);
-    expect(h.requests, hasLength(1));
+    // Her model yalnızca bir kez.
+    expect(h.requests, hasLength(3));
   });
 
   test('araç çağrısı: görev ekler, thoughtSignature ve id korunur', () async {

@@ -72,7 +72,7 @@ Future<AppState> createState(Directory dir) async {
     gemini: GeminiClient(),
     research: ResearchService(),
     apiKey: keys.read,
-    model: () => settings.model,
+    model: () => settings.strongAnswers ? geminiStrongModel : settings.model,
     speaker: speaker,
     fast: () => settings.fastReplies,
     webSearch: () => settings.webSearch,
@@ -95,7 +95,17 @@ Future<AppState> createState(Directory dir) async {
         secret: SecureKeyStore('link_secret'),
         baseFile: File('${dir.path}/eslesme_temel.json')),
     voice: SwitchingVoiceInput(
-        () => settings.ownEngine,
+        () async {
+          if (!settings.ownEngine) return true;
+          if (!settings.strongListening) return false;
+          try {
+            await InternetAddress.lookup('google.com')
+                .timeout(const Duration(seconds: 1));
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
         OwnVoiceInput(wake),
         android
             ? AndroidVoiceInput()

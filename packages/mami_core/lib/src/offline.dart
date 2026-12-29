@@ -54,6 +54,16 @@ class RememberCommand extends Command {
   final bool isNote;
 }
 
+class SetNameCommand extends Command {
+  const SetNameCommand(this.name);
+  final String name;
+}
+
+class AboutMeCommand extends Command {
+  const AboutMeCommand({this.nameOnly = false});
+  final bool nameOnly;
+}
+
 class CalculateCommand extends Command {
   const CalculateCommand(this.expression, this.result);
   final String expression;
@@ -117,7 +127,22 @@ Command? parseCommand(String input, DateTime now) {
   if (rest != null) return AddTaskCommand(rest);
   rest = after(RegExp(r'^(not al|not ekle)\s*[:,-]?\s+'));
   if (rest != null) return RememberCommand(rest, isNote: true);
-  rest = after(RegExp(r'^(bunu hatırla|aklında tut|hafızana al)\s*[:,-]?\s+'));
+  if (RegExp(r'^(benim )?(adım|ismim) (ne|neydi)$').hasMatch(low)) {
+    return const AboutMeCommand(nameOnly: true);
+  }
+  if (RegExp(r'^(beni tanıyor musun|benim hakkımda ne(ler)? biliyorsun|'
+          r'beni anlat|hakkımda ne(ler)? biliyorsun)$')
+      .hasMatch(low)) {
+    return const AboutMeCommand();
+  }
+  final name = RegExp(r'^(?:benim )?(?:adım|ismim) ([a-zçğıöşü]+(?: [a-zçğıöşü]+){0,2})$')
+      .firstMatch(low);
+  if (name != null && !const {'ne', 'neydi', 'nedir'}.contains(name[1])) {
+    final said = text.substring(name.end - name[1]!.length, name.end);
+    return SetNameCommand(capitalizeName(said));
+  }
+  rest = after(RegExp(
+      r'^(bunu hatırla|bunu unutma|unutma ki|aklında tut|hafızana al)\s*[:,-]?\s+'));
   if (rest != null) return RememberCommand(rest);
 
   final reminder = _parseReminder(text, lowFull, now);

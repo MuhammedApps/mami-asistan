@@ -16,8 +16,11 @@ typedef SpeechEvent = ({String type, String value});
 abstract interface class SpeechEngine {
   Stream<SpeechEvent> get events;
   Future<bool> available();
-  Future<void> start();
+  Future<void> start([String? word]);
   Future<void> stop();
+
+  /// Arayüz kapalıyken duyulup uygulamayı açtıran cümle.
+  Future<String?> pending();
 
   /// Mikrofonu geçici olarak bırakır.
   Future<void> pause(bool value);
@@ -45,7 +48,11 @@ class AndroidSpeechEngine implements SpeechEngine {
   }
 
   @override
-  Future<void> start() => _channel.invokeMethod<void>('start');
+  Future<void> start([String? word]) =>
+      _channel.invokeMethod<void>('start', word);
+
+  @override
+  Future<String?> pending() => _channel.invokeMethod<String>('pending');
 
   @override
   Future<void> stop() => _channel.invokeMethod<void>('stop');
@@ -75,7 +82,10 @@ class LinuxSpeechEngine implements SpeechEngine {
       File(_library).existsSync() && Directory(_model).existsSync();
 
   @override
-  Future<void> start() async {
+  Future<String?> pending() async => null;
+
+  @override
+  Future<void> start([String? word]) async {
     if (_running) return;
     _running = true;
     if (_worker == null) {

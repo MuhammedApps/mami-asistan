@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.6.0)
+## Doğrulama (28 Aralık 2026, sürüm 1.7.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -73,6 +73,11 @@ yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna 
 - Küre dinlerken gerçek ses düzeyiyle hareket eder; konuşurken Android'de
   kelime ritmiyle, Linux'ta benzetimle hareket eder.
 - Cihaz kontrolünde dosya taşıma/silme yoktur.
+- Kapalı uygulamanın "Hey MAMI" ile açılması, güçlü dinleme ve pencerenin öne
+  gelmesi gerçek cihazda denenmedi; bazı telefonların pil tasarrufu dinlemeyi
+  durdurabilir. Kilit ekranında uygulama açılmaz.
+- Güçlü yanıt modelinin ücretsiz kotası azdır; dolunca hafif model yanıtlar.
+- "Beni Tanı" bilgileri cihazda şifresiz saklanır.
 - "Onaysız yap" açıkken yanlış duyulan bir komut da hemen uygulanır.
 - Telefon işleri (arama, SMS, WhatsApp, müzik, yol tarifi, takvim,
   zamanlayıcı) ve bilgisayarda dosya açma gerçek cihazda denenmedi.

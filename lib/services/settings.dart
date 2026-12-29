@@ -47,6 +47,10 @@ class Settings {
   bool ownEngine = true;
   bool ownVoice = true;
 
+  /// İnternetli tanıyıcı ve daha güçlü yanıt modeli.
+  bool strongListening = true;
+  bool strongAnswers = true;
+
   Future<void> load() async {
     final f = file;
     if (f == null || !await f.exists()) return;
@@ -79,6 +83,8 @@ class Settings {
       screenTarget = j['screenTarget'] as String? ?? '';
       ownEngine = j['ownEngine'] as bool? ?? true;
       ownVoice = j['ownVoice'] as bool? ?? true;
+      strongListening = j['strongListening'] as bool? ?? true;
+      strongAnswers = j['strongAnswers'] as bool? ?? true;
     } catch (_) {}
   }
 
@@ -107,6 +113,8 @@ class Settings {
       'screenTarget': screenTarget,
       'ownEngine': ownEngine,
       'ownVoice': ownVoice,
+      'strongListening': strongListening,
+      'strongAnswers': strongAnswers,
     }));
   }
 }

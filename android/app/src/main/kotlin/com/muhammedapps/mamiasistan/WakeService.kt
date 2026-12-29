@@ -10,12 +10,15 @@ import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
 import org.vosk.android.RecognitionListener
 import org.vosk.android.SpeechService
 import java.io.File
+import java.util.Locale
 
 /**
  * Uyandırma sözcüğü için sürekli, çevrimdışı dinleme (Vosk). Ses cihazdan
@@ -27,6 +30,19 @@ class WakeService : Service(), RecognitionListener {
         var listener: ((Map<String, String>) -> Unit)? = null
         private var instance: WakeService? = null
         private var paused = false
+
+        /** Uygulama ekranda mı (MainActivity bildirir). */
+        var visible = false
+
+        /** Arayüz kapalıyken duyulan cümle; açılınca bir kez alınır. */
+        private var pending: String? = null
+        private var pendingAt = 0L
+
+        fun takePending(): String? {
+            val text = pending?.takeIf { SystemClock.elapsedRealtime() - pendingAt < 15000 }
+            pending = null
+            return text
+        }
 
         /** Model bir kez yüklenir; dinleme her açıldığında beklenmez. */
         private var model: Model? = null
@@ -71,17 +87,24 @@ class WakeService : Service(), RecognitionListener {
 
         private const val MODEL = "model-tr"
         private const val CHANNEL = "mami_wake"
+        private const val STOP = "stop"
     }
 
     private var speech: SpeechService? = null
     private val main = Handler(Looper.getMainLooper())
     private var destroyed = false
     private var loading = false
+    private var word = "hey mami"
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         instance = this
+        intent?.getStringExtra("word")?.let { word = it }
         try {
             startForeground(1001, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (e: Exception) {
@@ -89,8 +112,8 @@ class WakeService : Service(), RecognitionListener {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (speech == null && !loading) load()
-        // Uygulama kapatılırsa komutu işleyecek kimse kalmaz; yeniden başlatılmaz.
+        if (speech == null && !loading) load() else if (!loading) report("state", "listening")
+        // Android, arkadan mikrofon servisi başlatmaya izin vermez.
         return START_NOT_STICKY
     }
 
@@ -150,6 +173,16 @@ class WakeService : Service(), RecognitionListener {
             .setContentText("Uyandırma sözcüğü için mikrofon açık")
             .setContentIntent(open)
             .setOngoing(true)
+            .addAction(
+                Notification.Action.Builder(
+                    null,
+                    "Dinlemeyi durdur",
+                    PendingIntent.getService(
+                        this, 1, Intent(this, WakeService::class.java).setAction(STOP),
+                        PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                ).build(),
+            )
             .build()
     }
 
@@ -159,7 +192,29 @@ class WakeService : Service(), RecognitionListener {
 
     override fun onResult(hypothesis: String) {
         val text = JSONObject(hypothesis).optString("text")
-        if (text.isNotBlank()) report("text", text)
+        if (text.isBlank()) return
+        if (!visible && calls(text)) open(text)
+        report("text", text)
+    }
+
+    /** Uyandırma sözcüğü geçiyor mu (asıl süzme Dart tarafındadır). */
+    private fun calls(text: String): Boolean {
+        val words = listOf(word.lowercase(Locale.forLanguageTag("tr-TR")).trim()) +
+            if (word == "hey mami") listOf("hey mama", "hey hami", "hey hamit") else emptyList()
+        return words.any { " $text ".contains(" $it ") }
+    }
+
+    /** Uygulamayı öne getirir; arayüz hiç yoksa cümle açılışa saklanır. */
+    private fun open(text: String) {
+        if (!Settings.canDrawOverlays(this)) return
+        if (listener == null) {
+            pending = text
+            pendingAt = SystemClock.elapsedRealtime()
+        }
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+        )
     }
 
     override fun onPartialResult(hypothesis: String) {
@@ -175,8 +230,6 @@ class WakeService : Service(), RecognitionListener {
     }
 
     override fun onTimeout() {}
-
-    override fun onTaskRemoved(rootIntent: Intent?) = stopSelf()
 
     override fun onDestroy() {
         destroyed = true

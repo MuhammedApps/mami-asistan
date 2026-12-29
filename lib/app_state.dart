@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mami_core/mami_core.dart';
 
 import 'screens/camera.dart';
@@ -19,6 +20,7 @@ import 'widgets/dialogs.dart';
 
 enum Section {
   chat('Sohbet', Icons.chat_bubble_outline),
+  profile('Beni Tanı', Icons.person_outline),
   tasks('Görevler', Icons.check_box_outlined),
   reminders('Hatırlatıcılar', Icons.notifications_none),
   files('Dosyalar', Icons.folder_open),
@@ -76,7 +78,7 @@ class AppState extends ChangeNotifier {
   /// Uygulama konuşurken veya başka bir tanıyıcı mikrofonu kullanırken
   /// kendi motoru durur.
   bool get _enginePaused =>
-      (micActive && !settings.ownEngine) ||
+      (micActive && (!settings.ownEngine || settings.strongListening)) ||
       controller.state == AssistantState.speaking;
 
   void _changed() {
@@ -112,13 +114,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  static const _window = MethodChannel('mami/window');
+
   Future<void> _woke(String command) async {
     if (micActive) return;
+    // Bilgisayarda pencere öne gelir (Android'de bunu dinleme servisi yapar).
+    if (Platform.isLinux) {
+      unawaited(_window.invokeMethod<void>('present').catchError((Object _) {}));
+    }
     if (command.isEmpty) {
       section = Section.chat;
       notifyListeners();
       await _say('Efendim');
-      wake?.detector.arm();
+      // Güçlü tanıyıcı açıksa komutu o dinler.
+      if (settings.strongListening) {
+        wake?.detector.reset();
+        await toggleMic();
+      } else {
+        wake?.detector.arm();
+      }
     } else {
       await send(command);
     }
@@ -299,7 +313,8 @@ class AppState extends ChangeNotifier {
     section = Section.chat;
     micActive = true;
     partial = '';
-    await wake?.pause(!settings.ownEngine);
+    // Güçlü veya sistem tanıyıcısı mikrofonu kullanacaksa kendi motoru durur.
+    await wake?.pause(!settings.ownEngine || settings.strongListening);
     controller.setState(AssistantState.listening);
     var heard = '';
     try {

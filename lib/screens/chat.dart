@@ -41,9 +41,9 @@ class ChatScreen extends StatelessWidget {
             if (!tight) ...[
               const SizedBox(height: 18),
               Text(
-                  app.settings.userName.isEmpty
+                  app.controller.userName.isEmpty
                       ? 'Merhaba 👋'
-                      : 'Merhaba, ${app.settings.userName} 👋',
+                      : 'Merhaba, ${app.controller.userName} 👋',
                   style: const TextStyle(
                       fontSize: 22, fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),

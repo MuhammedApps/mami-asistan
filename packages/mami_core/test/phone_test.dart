@@ -54,6 +54,18 @@ void main() {
     check('saat altıya alarm kur', ActionType.setAlarm, '06:00');
   });
 
+  test('beni tanı ve hey mama', () {
+    expect((parseCommand('Benim adım muhammed', now) as SetNameCommand).name,
+        'Muhammed');
+    expect((parseCommand('adım ne', now) as AboutMeCommand).nameOnly, isTrue);
+    expect(parseCommand('beni tanıyor musun', now), isA<AboutMeCommand>());
+    expect((parseCommand('bunu unutma: anahtarım çekmecede', now)
+            as RememberCommand)
+        .text, 'anahtarım çekmecede');
+    expect(WakeDetector().feed('hey mama saat kaç')!.command, 'saat kaç');
+    expect(WakeDetector().feed('mama nerede'), isNull);
+  });
+
   test('takvim', () {
     String at(DateTime d) => d.toIso8601String();
     check('takvime cuma saat üçte dişçi ekle', ActionType.calendar,

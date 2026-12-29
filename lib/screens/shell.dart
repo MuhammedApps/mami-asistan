@@ -11,6 +11,7 @@ import '../widgets/dialogs.dart';
 import 'chat.dart';
 import 'link.dart';
 import 'lists.dart';
+import 'profile.dart';
 import 'settings.dart';
 import 'tools.dart';
 
@@ -20,6 +21,7 @@ class Shell extends StatelessWidget {
 
   Widget _body(AppState app, bool compact) => switch (app.section) {
         Section.chat => ChatScreen(compact: compact),
+        Section.profile => const ProfileScreen(),
         Section.tasks => const TasksScreen(),
         Section.reminders => const RemindersScreen(),
         Section.files => const FilesScreen(),

@@ -101,7 +101,7 @@ class WakeDetector {
       if (normalizeSpeech(word) == defaultWakeWord &&
           i + 1 < tokens.length &&
           near(tokens[i], 'hey') &&
-          const {'hamit', 'hami'}.contains(tokens[i + 1])) {
+          const {'hamit', 'hami', 'mama'}.contains(tokens[i + 1])) {
         return i + 2;
       }
       // Varsayılan sözcükte "mami" tek başına da yeterlidir (tam eşleşme).

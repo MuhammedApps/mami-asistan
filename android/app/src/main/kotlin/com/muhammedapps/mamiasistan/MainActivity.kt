@@ -70,6 +70,8 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
                     "start" -> {
+                        WakeService.setPaused(false)
+                        service.putExtra("word", call.arguments as? String)
                         startForegroundService(service)
                         result.success(null)
                     }
@@ -81,6 +83,7 @@ class MainActivity : FlutterActivity() {
                         WakeService.setPaused(call.arguments == true)
                         result.success(null)
                     }
+                    "pending" -> result.success(WakeService.takePending())
                     "available" -> result.success(WakeService.modelAvailable(this))
                     "unpack" -> {
                         val name = call.arguments as String
@@ -179,8 +182,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        // Arayüz yokken dinlemenin anlamı yok.
-        if (isFinishing) stopService(Intent(this, WakeService::class.java))
+        // Dinleme sürer; "Hey MAMI" uygulamayı yeniden açar.
+        WakeService.listener = null
         stopPlay()
         frames.shutdown()
         super.onDestroy()
@@ -269,21 +272,19 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private var visible = false
-
     override fun onResume() {
         super.onResume()
-        visible = true
+        WakeService.visible = true
     }
 
     override fun onPause() {
-        visible = false
+        WakeService.visible = false
         super.onPause()
     }
 
     /** Android, arkadaki uygulamanın ekran açmasını sessizce engeller. */
     private fun launch(intent: Intent, done: String): String {
-        if (!visible && !Settings.canDrawOverlays(this)) {
+        if (!WakeService.visible && !Settings.canDrawOverlays(this)) {
             return "Arkadayken ekran açamıyorum. MAMI'yi öne getirin ya da Ayarlar'dan " +
                 "\"Diğer uygulamaların üzerinde göster\" iznini verin."
         }
