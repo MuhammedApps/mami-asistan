@@ -44,7 +44,7 @@ Future<AppState> createState(Directory dir) async {
   await settings.load();
   // Sohbet geçmişi, anahtarı güvenli kasada duran AES-256 ile şifrelenir.
   final historyKey = SecureKeyStore('history_key');
-  final stores = Stores(dir, vault: Vault(() async {
+  final vault = Vault(() async {
     var key = await historyKey.read();
     if (!historyKey.persistent) return null;
     if (key.isEmpty) {
@@ -52,7 +52,8 @@ Future<AppState> createState(Directory dir) async {
       await historyKey.write(key);
     }
     return historyKey.persistent ? key : null;
-  }));
+  });
+  final stores = Stores(dir, vault: vault);
   await stores.load();
   final keys = SharedKeyStore(
       SecureKeyStore(), SecureKeyStore('gemini_api_key_time'));
@@ -79,8 +80,14 @@ Future<AppState> createState(Directory dir) async {
     device: android ? AndroidDevice() : LinuxDevice(),
     scheduler: android ? AndroidScheduler() : LinuxScheduler(),
     confirm: (_) async => false,
-  )..autoRun = () => settings.autoRun;
-  final captures = CaptureService(Directory('${dir.path}/dosyalar'));
+  )
+    ..autoRun = (() => settings.autoRun)
+    ..readFile = vault.readFile;
+  if (android) controller.notifications = AndroidDevice.notifications;
+  final captures =
+      CaptureService(Directory('${dir.path}/dosyalar'), vault: vault);
+  // Eski sürümden kalan şifresiz dosyalar açılışı bekletmeden şifrelenir.
+  unawaited(captures.protectAll());
   return AppState(
     controller: controller,
     settings: settings,

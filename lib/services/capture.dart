@@ -18,8 +18,27 @@ class CaptureException implements Exception {
 /// Dosya, fotoğraf ve ekran görüntüsü alma. Alınan dosyalar uygulamanın
 /// kendi klasörüne kopyalanır.
 class CaptureService {
-  CaptureService(this.directory, {this.monitorSource});
+  CaptureService(this.directory, {this.monitorSource, this.vault});
   final Directory directory;
+
+  /// Doluysa saklanan dosyalar şifrelenir.
+  final Vault? vault;
+
+  Future<List<int>> read(String path) =>
+      vault?.readFile(path) ?? File(path).readAsBytes();
+
+  Future<Attachment> _stored(File f) async {
+    await vault?.protectFile(f);
+    return _attachment(f);
+  }
+
+  Future<void> protectAll() async {
+    for (final a in list()) {
+      try {
+        await vault?.protectFile(File(a.path));
+      } catch (_) {}
+    }
+  }
 
   /// Testlerde sistem araçları yerine kullanılır.
   final Future<List<Monitor>> Function()? monitorSource;
@@ -52,7 +71,7 @@ class CaptureService {
     if (await File(path).length() > maxAttachmentBytes) {
       throw CaptureException('Dosya 14 MB sınırını aşıyor.');
     }
-    return _attachment(await File(path).copy(await _target(name)));
+    return _stored(await File(path).copy(await _target(name)));
   }
 
   /// Eşleşmiş cihazdan gelen dosyayı kaydeder.
@@ -65,7 +84,7 @@ class CaptureService {
     }
     final path = await _target(name);
     await File(path).writeAsBytes(bytes, flush: true);
-    return _attachment(File(path));
+    return _stored(File(path));
   }
 
   Future<Attachment?> pickFile({List<String>? extensions}) async {
@@ -181,7 +200,7 @@ class CaptureService {
         : target == 'region'
             ? await _region(path)
             : await _fullScreen(path);
-    if (ok) return _attachment(File(path));
+    if (ok) return _stored(File(path));
     throw CaptureException('Ekran görüntüsü alınamadı. Wayland: grim ve slurp '
         '(veya spectacle); X11: maim kurun.');
   }

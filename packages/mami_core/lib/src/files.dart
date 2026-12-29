@@ -22,12 +22,28 @@ List<String> _words(String s) => trLower(s)
     .where((w) => w.isNotEmpty)
     .toList();
 
+/// [base] dosya adının [name] ile uyumu: 3 tam, 2 önek, 1 sözcükler, 0 yok.
+/// Açılmasına izin verilmeyen türler 0 alır.
+int fileScore(String name, String base) {
+  final wanted = _words(name);
+  final dot = base.lastIndexOf('.');
+  if (wanted.isEmpty ||
+      dot < 0 ||
+      !openableExtensions.contains(base.substring(dot + 1).toLowerCase())) {
+    return 0;
+  }
+  final phrase = wanted.join(' ');
+  final stem = _words(base.substring(0, dot)).join(' ');
+  final full = _words(base);
+  if (stem == phrase || full.join(' ') == phrase) return 3;
+  if (stem.startsWith(phrase)) return 2;
+  return wanted.every((w) => full.any((f) => f.startsWith(w))) ? 1 : 0;
+}
+
 /// Ada en iyi uyan dosyalar, en yenisi başta. Gizli klasörlere bakılmaz.
 Future<List<File>> findFiles(String name, List<Directory> roots,
     {int depth = 4, int limit = 20000}) async {
-  final wanted = _words(name);
-  if (wanted.isEmpty) return const [];
-  final phrase = wanted.join(' ');
+  if (_words(name).isEmpty) return const [];
   var best = 0;
   var seen = 0;
   final found = <(File, DateTime)>[];
@@ -47,19 +63,8 @@ Future<List<File>> findFiles(String name, List<Directory> roots,
         if (level < depth) await walk(entry, level + 1);
         continue;
       }
-      final dot = base.lastIndexOf('.');
-      if (entry is! File || dot < 0) continue;
-      final extension = base.substring(dot + 1).toLowerCase();
-      if (!openableExtensions.contains(extension)) continue;
-      final stem = _words(base.substring(0, dot)).join(' ');
-      final full = _words(base);
-      final score = stem == phrase || full.join(' ') == phrase
-          ? 3
-          : stem.startsWith(phrase)
-              ? 2
-              : wanted.every((w) => full.any((f) => f.startsWith(w)))
-                  ? 1
-                  : 0;
+      if (entry is! File) continue;
+      final score = fileScore(name, base);
       if (score == 0 || score < best) continue;
       if (score > best) found.clear();
       best = score;

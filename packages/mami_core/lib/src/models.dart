@@ -31,6 +31,7 @@ class ChatMessage {
     this.attachment,
     this.sources = const [],
     this.isError = false,
+    this.isPrivate = false,
   });
 
   final Role role;
@@ -42,6 +43,9 @@ class ChatMessage {
   /// Hata/bilgi mesajları modele geri gönderilmez.
   bool isError;
 
+  /// Bildirim içeriği gibi: modele ve eşleşen cihaza gönderilmez.
+  bool isPrivate;
+
   Map<String, Object?> toJson() => {
         'role': role.name,
         'text': text,
@@ -50,6 +54,7 @@ class ChatMessage {
         if (sources.isNotEmpty)
           'sources': [for (final s in sources) s.toJson()],
         if (isError) 'error': true,
+        if (isPrivate) 'private': true,
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -64,6 +69,7 @@ class ChatMessage {
             Source.fromJson(s as Map<String, dynamic>)
         ],
         isError: j['error'] == true,
+        isPrivate: j['private'] == true,
       );
 }
 

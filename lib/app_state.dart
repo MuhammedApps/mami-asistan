@@ -284,7 +284,27 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Saati geldiyse (en çok 3 saat gecikmeyle) günde bir kez özet okunur.
+  Future<void> _checkBriefing() async {
+    if (!settings.briefing || micActive) return;
+    if (controller.state != AssistantState.idle) return;
+    final now = DateTime.now();
+    final parts = settings.briefingTime.split(':');
+    final due = DateTime(
+        now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
+    final today = now.toIso8601String().substring(0, 10);
+    if (settings.briefedOn == today ||
+        now.isBefore(due) ||
+        now.difference(due) > const Duration(hours: 3)) {
+      return;
+    }
+    settings.briefedOn = today;
+    await settings.save();
+    await controller.send('günlük özet', speak: settings.speakReplies);
+  }
+
   Future<void> _checkReminders() async {
+    await _checkBriefing();
     for (final r in await controller.takeDueReminders()) {
       if (Platform.isLinux) await LinuxScheduler.notify(r.text);
       toast('⏰ ${r.text}', duration: const Duration(minutes: 5));

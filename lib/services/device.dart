@@ -21,14 +21,55 @@ class AndroidDevice implements DeviceControl {
   static const _channel = MethodChannel('mami/device');
 
   @override
-  Set<ActionType> get supported =>
-      ActionType.values.toSet()..remove(ActionType.openFile);
+  Set<ActionType> get supported => ActionType.values.toSet();
+
+  /// Kullanıcının seçtiği klasörde ada göre arar.
+  Future<String> _openFile(String name) async {
+    if (name.trim().isEmpty) {
+      return 'Hangi dosyayı açayım? Örneğin "rapor dosyasını aç" deyin.';
+    }
+    final files = await _channel.invokeListMethod<Map>('listFiles');
+    if (files == null) {
+      return 'Önce Ayarlar > İzinler > Dosya klasörü bölümünden bir klasör seçin.';
+    }
+    final ranked = [
+      for (final f in files) (score: fileScore(name, '${f['name']}'), file: f)
+    ].where((r) => r.score > 0).toList()
+      ..sort((a, b) => a.score != b.score
+          ? b.score - a.score
+          : (b.file['modified'] as int).compareTo(a.file['modified'] as int));
+    if (ranked.isEmpty) return '"$name" adlı dosya bulunamadı.';
+    final file = ranked.first.file;
+    return await _channel.invokeMethod<String>('viewFile', {
+          'uri': file['uri'],
+          'mime': file['mime'],
+          'name': file['name'],
+        }) ??
+        'Tamam.';
+  }
+
+  static Future<List<({String app, String title, String text, bool message})>?>
+      notifications() async {
+    final list = await _channel.invokeListMethod<Map>('notifications');
+    if (list == null) return null;
+    return [
+      for (final n in list)
+        (
+          app: '${n['app']}',
+          title: '${n['title']}',
+          text: '${n['text']}',
+          message: n['message'] == true
+        )
+    ];
+  }
 
   @override
   Future<String> run(DeviceAction a) async {
     switch (a.type) {
       case ActionType.openUrl:
         return _openUrl(a.value);
+      case ActionType.openFile:
+        return _openFile(a.value);
       case ActionType.copyText:
         await Clipboard.setData(ClipboardData(text: a.value));
         return 'Panoya kopyalandı.';

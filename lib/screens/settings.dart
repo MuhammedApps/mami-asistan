@@ -29,6 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<String> _voices = const [];
   List<Monitor> _monitors = const [];
   Map<String, bool> _permissions = const {};
+  String? _folder;
   AppLifecycleListener? _lifecycle;
 
   Future<void> _loadPermissions(Future<Map<String, bool>> from) async {
@@ -58,7 +59,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     app.captures.monitors().then((m) {
       if (mounted) setState(() => _monitors = m);
     });
-    if (Platform.isAndroid) _loadPermissions(permissionStatus());
+    if (Platform.isAndroid) {
+      _loadPermissions(permissionStatus());
+      folderName().then((name) {
+        if (mounted) setState(() => _folder = name);
+      });
+    }
   }
 
   @override
@@ -330,6 +336,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'ekranları açabilmek için.'),
               trailing: Icon(Icons.open_in_new),
               onTap: openOverlaySettings),
+          const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.notifications_active_outlined),
+              title: Text('Bildirim erişimi'),
+              subtitle: Text(
+                  'İsteğe bağlı: "bildirimlerimi oku" için. İçerik Gemini\'ye '
+                  'gönderilmez.'),
+              trailing: Icon(Icons.open_in_new),
+              onTap: openNotificationAccess),
+          ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.folder_open),
+              title: const Text('Dosya klasörü'),
+              subtitle: Text(_folder == null
+                  ? 'Sesle açılacak dosyalar için bir klasör seçin (ör. Belgeler)'
+                  : 'Seçili: $_folder'),
+              onTap: () async {
+                final name = await folderName(pick: true);
+                if (mounted) setState(() => _folder = name);
+              }),
           Text(
               'İzinlerin kalıcı olması için telefon ayarlarında "Kullanılmıyorsa '
               'izinleri kaldır" seçeneğini kapatın.',
@@ -428,6 +454,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onSelectionChanged: (v) => _change(app, (s) => s.animation = v.first),
         ),
       ]),
+      block('SABAH ÖZETİ', [
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Her sabah özet oku'),
+            subtitle: const Text(
+                'Hava, hatırlatıcılar ve görevler. Uygulama açık veya arka '
+                'planda olmalı. "günlük özet" diyerek de istenir.'),
+            value: s.briefing,
+            onChanged: (v) => _change(app, (s) => s.briefing = v)),
+        if (s.briefing)
+          ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule),
+              title: Text('Saat: ${s.briefingTime}'),
+              onTap: () async {
+                final parts = s.briefingTime.split(':');
+                final time = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(
+                        hour: int.parse(parts[0]),
+                        minute: int.parse(parts[1])));
+                if (time != null) {
+                  _change(app,
+                      (s) => s.briefingTime = '${two(time.hour)}:${two(time.minute)}');
+                }
+              }),
+      ]),
       block('YEDEK', [
         const Text(
             'Bilgileriniz, notlar, görevler, hatırlatıcılar ve sohbetler parola '
@@ -450,7 +503,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(color: MamiColors.orange)),
         const Text(
             'Sohbetler, bilgileriniz, görevler ve hatırlatıcılar bu cihazda '
-            'şifreli saklanır. Eklediğiniz dosyalar şifrelenmez. '
+            'şifreli saklanır; eklediğiniz dosyalar da. '
             'Gemini\'ye mesajlarınız, hafızanız, notlarınız ve '
             'eklediğiniz dosyalar gönderilir.'),
         const SizedBox(height: 8),

@@ -45,6 +45,15 @@
             android:name=".WakeService"
             android:exported="false"
             android:foregroundServiceType="microphone"/>
+        <!-- "Bildirimlerimi oku": sistem ayarlarından açılmadan çalışmaz. -->
+        <service
+            android:name=".NotificationReader"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
         <receiver android:exported="false"

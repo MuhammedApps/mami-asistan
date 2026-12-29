@@ -301,7 +301,7 @@ class LinkService extends ChangeNotifier {
   Future<String> sendFile(Attachment a) async => _send({
         'type': 'file',
         'name': a.name,
-        'data': base64Encode(await File(a.path).readAsBytes()),
+        'data': base64Encode(await captures.read(a.path)),
       });
 
   Future<void> _receive(Map<String, dynamic> item) async {

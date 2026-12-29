@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../services/capture.dart';
 import '../theme.dart';
+import '../widgets/markdown.dart';
 import '../widgets/background.dart';
 import '../widgets/key_link.dart';
 import '../widgets/orb.dart';
@@ -248,8 +248,12 @@ class _InputBarState extends State<InputBar> {
               alignment: Alignment.centerLeft,
               child: InputChip(
                 avatar: app.pending!.mime.startsWith('image/')
-                    ? CircleAvatar(
-                        backgroundImage: FileImage(File(app.pending!.path)))
+                    ? FutureBuilder<List<int>>(
+                        future: app.captures.read(app.pending!.path),
+                        builder: (_, shot) => CircleAvatar(
+                            backgroundImage: shot.data == null
+                                ? null
+                                : MemoryImage(Uint8List.fromList(shot.data!))))
                     : const Icon(Icons.description, size: 18),
                 label: Text(app.pending!.name, overflow: TextOverflow.ellipsis),
                 onDeleted: () {
@@ -318,7 +322,10 @@ class MessageBubble extends StatelessWidget {
             if (message.attachment != null)
               Text('📎 ${message.attachment!.name}',
                   style: TextStyle(color: MamiColors.cyan, fontSize: 12)),
-            SelectableText(message.text),
+            if (mine)
+              SelectableText(message.text)
+            else
+              MarkdownText(message.text),
             for (final s in message.sources)
               InkWell(
                 onTap: () => launchUrl(Uri.parse(s.url),

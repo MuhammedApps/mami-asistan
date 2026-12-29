@@ -50,6 +50,11 @@ class Settings {
   /// İnternetli tanıyıcı ve daha güçlü yanıt modeli.
   bool strongListening = true;
 
+  /// Sabah özeti, saati ("SS:DD") ve son okunduğu gün.
+  bool briefing = false;
+  String briefingTime = '08:00';
+  String briefedOn = '';
+
   /// Sesli yanıttan sonra tekrar dinle.
   bool continuous = true;
   bool strongAnswers = true;
@@ -88,6 +93,10 @@ class Settings {
       ownVoice = j['ownVoice'] as bool? ?? true;
       strongListening = j['strongListening'] as bool? ?? true;
       continuous = j['continuous'] as bool? ?? true;
+      briefing = j['briefing'] as bool? ?? false;
+      final time = j['briefingTime'] as String? ?? '';
+      if (RegExp(r'^\d{2}:\d{2}$').hasMatch(time)) briefingTime = time;
+      briefedOn = j['briefedOn'] as String? ?? '';
       strongAnswers = j['strongAnswers'] as bool? ?? true;
     } catch (_) {}
   }
@@ -119,6 +128,9 @@ class Settings {
       'ownVoice': ownVoice,
       'strongListening': strongListening,
       'continuous': continuous,
+      'briefing': briefing,
+      'briefingTime': briefingTime,
+      'briefedOn': briefedOn,
       'strongAnswers': strongAnswers,
     }));
   }

@@ -13,7 +13,7 @@ String _messageId(ChatMessage m) =>
 String chatDigest(Conversation c) {
   var count = 0, length = 0, last = 0;
   for (final m in c.messages) {
-    if (m.text.isEmpty) continue;
+    if (m.text.isEmpty || m.isPrivate) continue;
     count++;
     length += m.text.length;
     final t = m.time.microsecondsSinceEpoch;
@@ -31,7 +31,7 @@ Map<String, Object?> chatJson(Conversation c) => {
       'title': c.title,
       'messages': [
         for (final m in c.messages)
-          if (m.text.isNotEmpty) m.toJson()
+          if (m.text.isNotEmpty && !m.isPrivate) m.toJson()
       ],
     };
 

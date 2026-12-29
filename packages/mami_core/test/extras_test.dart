@@ -90,4 +90,32 @@ void main() {
     await b.load();
     expect(b.memory.items.single.text, 'kalıcı');
   });
+
+  test('bildirim ve özet cümleleri', () {
+    expect((parseCommand('mesajlarımı oku', now) as ReadNotificationsCommand)
+        .messagesOnly, isTrue);
+    expect(parseCommand('bildirimler neler', now), isA<ReadNotificationsCommand>());
+    expect(parseCommand('günlük özet', now), isA<BriefingCommand>());
+    expect(parseCommand('bu kitabın özetini yaz', now), isNull);
+    expect(fileScore('rapor', 'Rapor.pdf'), 3);
+    expect(fileScore('rapor', 'rapor.apk'), 0);
+  });
+
+  test('dosya yerinde şifrelenir ve okunur; bildirim yanıtı eşitlenmez', () async {
+    final dir = await Directory.systemTemp.createTemp('mami');
+    addTearDown(() => dir.delete(recursive: true));
+    final key = PairingInfo.newKey();
+    final vault = Vault(() async => key);
+    final file = await File('${dir.path}/a.txt').writeAsString('gizli not');
+    await vault.protectFile(file);
+    await vault.protectFile(file);
+    expect(Vault.isSealed(await file.readAsBytes()), isTrue);
+    expect(utf8.decode(await vault.readFile(file.path)), 'gizli not');
+
+    final chat = Conversation(id: 'c', title: 't', messages: [
+      ChatMessage(role: Role.user, text: 'mesajlarımı oku', time: now),
+      ChatMessage(role: Role.assistant, text: 'Ali: kod 123', time: now, isPrivate: true),
+    ]);
+    expect(jsonEncode(chatJson(chat)), isNot(contains('kod 123')));
+  });
 }

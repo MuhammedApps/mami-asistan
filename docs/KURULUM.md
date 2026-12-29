@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.8.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.9.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -158,6 +158,16 @@ yazılarak veya söylenerek yapılır (örnek: `saat 7'ye alarm kur`,
 - Konuşurken `dur`, `sus` ya da `hey mami dur` deyin.
 - `Ankara'da hava nasıl`; bir kez `şehrim Ankara` derseniz `hava nasıl` yeter.
 - Ayarlar > Yedek: parola korumalı dosya alın ve geri yükleyin.
+
+## Bildirimler, telefon dosyaları ve sabah özeti
+
+- Ayarlar > İzinler > **Bildirim erişimi**'ni açın, sonra `bildirimlerimi oku`
+  veya `mesajlarımı oku` deyin. Android "kısıtlanmış ayar" derse: Telefon
+  ayarları > Uygulamalar > MAMI Asistan > sağ üst menü > **Kısıtlanmış
+  ayarlara izin ver**.
+- Ayarlar > İzinler > **Dosya klasörü**'nden bir klasör seçin (Android,
+  İndirilenler ana klasörünü seçtirmez), sonra `rapor dosyasını aç` deyin.
+- `günlük özet` deyin ya da Ayarlar > Sabah özeti'ni açın.
 
 ## Telefon kamerasını bilgisayarda izleme
 

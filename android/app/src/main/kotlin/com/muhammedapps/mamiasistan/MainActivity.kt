@@ -1,6 +1,11 @@
 package com.muhammedapps.mamiasistan
 
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.provider.DocumentsContract
+import android.service.notification.NotificationListenerService
 import android.content.Context
 import android.Manifest
 import android.content.Intent
@@ -52,9 +57,105 @@ class MainActivity : FlutterActivity() {
     }
 
     private var saving: Pair<ByteArray, MethodChannel.Result>? = null
+    private var folderResult: MethodChannel.Result? = null
+
+    private fun prefs() = getSharedPreferences("mami", Context.MODE_PRIVATE)
+
+    private fun folderName(): String? =
+        prefs().getString("folder", null)?.let {
+            DocumentsContract.getTreeDocumentId(Uri.parse(it)).substringAfter(':')
+        }
+
+    /** Seçilen klasördeki dosyalar (en çok 4 alt düzey). Klasör yoksa null. */
+    private fun listFiles(): List<Map<String, Any>>? {
+        val tree = prefs().getString("folder", null)?.let(Uri::parse) ?: return null
+        val found = mutableListOf<Map<String, Any>>()
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        fun walk(id: String, level: Int) {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+            contentResolver.query(children, columns, null, null, null)?.use { c ->
+                while (c.moveToNext() && found.size < 5000) {
+                    val child = c.getString(0)
+                    val name = c.getString(1) ?: continue
+                    if (name.startsWith(".")) continue
+                    val mime = c.getString(2) ?: "*/*"
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (level < 4) walk(child, level + 1)
+                    } else {
+                        found.add(
+                            mapOf(
+                                "name" to name,
+                                "modified" to c.getLong(3),
+                                "mime" to mime,
+                                "uri" to DocumentsContract.buildDocumentUriUsingTree(tree, child).toString(),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return try {
+            walk(DocumentsContract.getTreeDocumentId(tree), 0)
+            found
+        } catch (e: SecurityException) {
+            null
+        }
+    }
+
+    /** Bildirim erişimi verilmemişse null. İçerik saklanmaz. */
+    private fun readNotifications(): List<Map<String, Any>>? {
+        val manager = getSystemService(NotificationManager::class.java)
+        val component = ComponentName(this, NotificationReader::class.java)
+        if (!manager.isNotificationListenerAccessGranted(component)) return null
+        val active = NotificationReader.instance?.activeNotifications
+        if (active == null) {
+            NotificationListenerService.requestRebind(component)
+            return emptyList()
+        }
+        return active.sortedByDescending { it.postTime }.mapNotNull { item ->
+            val n = item.notification
+            if (item.packageName == packageName || item.isOngoing ||
+                n.flags and Notification.FLAG_GROUP_SUMMARY != 0
+            ) {
+                return@mapNotNull null
+            }
+            val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            if (title.isBlank() && text.isBlank()) return@mapNotNull null
+            val label = try {
+                packageManager.getApplicationLabel(
+                    packageManager.getApplicationInfo(item.packageName, 0),
+                ).toString()
+            } catch (e: PackageManager.NameNotFoundException) {
+                item.packageName
+            }
+            mapOf(
+                "app" to label,
+                "title" to title,
+                "text" to text,
+                "message" to (n.category == Notification.CATEGORY_MESSAGE),
+            )
+        }
+    }
 
     /** Yedek dosyasını kullanıcının seçtiği yere yazar. */
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == FOLDER) {
+            val tree = data?.data
+            if (resultCode == RESULT_OK && tree != null) {
+                // Yalnızca seçilen klasöre, yalnızca okuma izni.
+                contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                prefs().edit().putString("folder", tree.toString()).apply()
+            }
+            folderResult?.success(folderName())
+            folderResult = null
+            return
+        }
         if (requestCode != SAVE) {
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -181,6 +282,34 @@ class MainActivity : FlutterActivity() {
                                 SAVE,
                             )
                         }
+                        "pickFolder" -> {
+                            folderResult = result
+                            startActivityForResult(
+                                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),
+                                FOLDER,
+                            )
+                        }
+                        "folderName" -> result.success(folderName())
+                        "listFiles" -> frames.execute {
+                            val files = listFiles()
+                            runOnUiThread { result.success(files) }
+                        }
+                        "viewFile" -> result.success(
+                            launch(
+                                Intent(Intent.ACTION_VIEW)
+                                    .setDataAndType(
+                                        Uri.parse(call.argument<String>("uri")),
+                                        call.argument<String>("mime"),
+                                    )
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                                "${call.argument<String>("name")} açıldı.",
+                            ),
+                        )
+                        "notifications" -> result.success(readNotifications())
+                        "openNotificationAccess" -> {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            result.success(null)
+                        }
                         "openApp" -> result.success(openApp(value))
                         "openSettings" -> {
                             startActivity(Intent(Settings.ACTION_SETTINGS))
@@ -225,6 +354,7 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val REQUEST = 71
         const val SAVE = 72
+        const val FOLDER = 73
     }
 
     private val frames = java.util.concurrent.Executors.newSingleThreadExecutor()

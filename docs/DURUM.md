@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (28 Aralık 2026, sürüm 1.8.0)
+## Doğrulama (28 Aralık 2026, sürüm 1.9.0)
 
 | Kontrol | Sonuç |
 |---|---|
@@ -80,7 +80,10 @@ yanıtlanır; Gemini yanıtının süresi internete ve Google'ın yoğunluğuna 
 - Konuşurken "dur" duyulması hoparlör sesine bağlıdır; yüksek seste
   duyulmayabilir. Gerçek cihazda denenmedi.
 - Güvenli kasa yoksa (bazı Linux kurulumları) bilgiler ve görevler şifresiz
-  kalır. Eklenen dosyalar her zaman şifresizdir.
+  kalır (eklenen dosyalar da).
+- Bildirim okuma, telefonda dosya açma ve sabah özeti gerçek cihazda denenmedi.
+  Android bazı bildirimlerin (ör. tek kullanımlık kodlar) içeriğini gizler.
+- Sabah özeti için uygulama açık veya arka planda olmalıdır.
 - Hava durumu Open-Meteo'dan alınır; şehir adı gönderilir.
 - "Onaysız yap" açıkken yanlış duyulan bir komut da hemen uygulanır.
 - Telefon işleri (arama, SMS, WhatsApp, müzik, yol tarifi, takvim,

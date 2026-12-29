@@ -19,19 +19,47 @@ class Vault {
       List.generate(_magic.length, (i) => bytes[i] == _magic[i])
           .every((ok) => ok);
 
-  Future<List<int>> seal(String text, String key) async {
-    final box = await _aes.encrypt(utf8.encode(text),
+  Future<List<int>> seal(String text, String key) =>
+      sealBytes(utf8.encode(text), key);
+
+  Future<List<int>> sealBytes(List<int> data, String key) async {
+    final box = await _aes.encrypt(data,
         secretKey: SecretKey(base64Url.decode(key)));
     return [..._magic, ...box.concatenation()];
   }
 
-  Future<String> open(List<int> bytes, String key) async {
-    final clear = await _aes.decrypt(
+  Future<String> open(List<int> bytes, String key) async =>
+      utf8.decode(await openBytes(bytes, key));
+
+  /// Eklenen dosyayı okur; şifreliyse açar.
+  Future<List<int>> readFile(String path) async {
+    final bytes = await File(path).readAsBytes();
+    if (!isSealed(bytes)) return bytes;
+    final secret = await key();
+    if (secret == null) {
+      throw const FileSystemException('Şifreli dosya için kasa açılamadı.');
+    }
+    return openBytes(bytes, secret);
+  }
+
+  /// Dosyayı yerinde şifreler; kasa yoksa olduğu gibi kalır.
+  Future<void> protectFile(File file) async {
+    final secret = await key();
+    if (secret == null) return;
+    final bytes = await file.readAsBytes();
+    if (isSealed(bytes)) return;
+    final modified = await file.lastModified();
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsBytes(await sealBytes(bytes, secret), flush: true);
+    await tmp.rename(file.path);
+    await file.setLastModified(modified);
+  }
+
+  Future<List<int>> openBytes(List<int> bytes, String key) =>
+      _aes.decrypt(
         SecretBox.fromConcatenation(bytes.sublist(_magic.length),
             nonceLength: 12, macLength: 16),
         secretKey: SecretKey(base64Url.decode(key)));
-    return utf8.decode(clear);
-  }
 }
 
 /// Cihazda tek bir JSON dosyasında tutulan liste. Yazma atomiktir

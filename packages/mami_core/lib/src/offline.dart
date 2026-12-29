@@ -117,6 +117,20 @@ List<String> placeNames(String spoken) {
   return [spoken.substring(0, m.start), spoken];
 }
 
+class ReadNotificationsCommand extends Command {
+  const ReadNotificationsCommand({this.messagesOnly = false});
+  final bool messagesOnly;
+}
+
+class BriefingCommand extends Command {
+  const BriefingCommand();
+}
+
+final _notifications = RegExp(r'^(?:(?:gelen|yeni|son) )?'
+    r'(bildirim|mesaj)(?:ler|lar)(?:imi|ımı|im|ım|i|ı)? (?:oku|göster|neler|var mı)$');
+final _briefing = RegExp(r'^(?:günaydın(?: mami)?|(?:günlük|sabah) özet(?:i|im|imi)?'
+    r'|bugünün özeti|bugünü özetle|günümü özetle)$');
+
 class SetNameCommand extends Command {
   const SetNameCommand(this.name);
   final String name;
@@ -151,6 +165,11 @@ Command? parseCommand(String input, DateTime now) {
   final low = trLower(text).replaceAll(RegExp(r'[?.!]+$'), '').trim();
 
   if (_developer.hasMatch(low)) return const DeveloperCommand();
+  final read = _notifications.firstMatch(low);
+  if (read != null) {
+    return ReadNotificationsCommand(messagesOnly: read[1] == 'mesaj');
+  }
+  if (_briefing.hasMatch(low)) return const BriefingCommand();
   final weather = _weather(text, low);
   if (weather != null) return weather;
   final city = RegExp(r"^(?:benim )?şehrim ([a-zçğıöşü]+)$").firstMatch(low);

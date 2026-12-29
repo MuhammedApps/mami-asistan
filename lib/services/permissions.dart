@@ -38,6 +38,22 @@ Future<void> openOverlaySettings() async {
   } catch (_) {}
 }
 
+Future<void> openNotificationAccess() async {
+  try {
+    await _channel.invokeMethod<void>('openNotificationAccess');
+  } catch (_) {}
+}
+
+/// Sesle açılacak dosyaların klasörü; seçilmemişse null.
+Future<String?> folderName({bool pick = false}) async {
+  try {
+    return await _channel
+        .invokeMethod<String>(pick ? 'pickFolder' : 'folderName');
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<void> openAppSettings() async {
   try {
     await _channel.invokeMethod<void>('openAppSettings');
