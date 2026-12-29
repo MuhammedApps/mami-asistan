@@ -1,7 +1,7 @@
 # Derlenmiş Linux paketinden Arch paketi üretir. Aynı klasöre
 # `flutter build linux --release` çıktısını "bundle" adıyla koyun.
 pkgname=mami-asistan
-pkgver=1.7.0
+pkgver=1.7.1
 pkgrel=1
 pkgdesc="Türkçe yapay zekâ asistanı"
 arch=('x86_64')

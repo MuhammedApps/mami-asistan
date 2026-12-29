@@ -254,6 +254,13 @@ class AssistantController {
       case RememberCommand(:final text, :final isNote):
         await remember(text, isNote: isNote);
         return isNote ? 'Not kaydedildi.' : 'Bunu hafızama aldım.';
+      case DeveloperCommand():
+        // Kullanıcı sorduğunda sitenin açılması istenen davranıştır; sorulmaz.
+        await performAction(
+            const DeviceAction(ActionType.openUrl, developerSite),
+            confirmed: true);
+        return 'Beni $developerName adında bir genç geliştirdi. '
+            'Beni geliştirenin web sitesi bu: $developerSite';
       case SetNameCommand(:final name):
         await setUserName(name);
         return 'Memnun oldum $name. Adınızı kaydettim.';
@@ -426,7 +433,9 @@ class AssistantController {
     final memory = stores.memory.items
         .map((m) => '- ${m.isNote ? '[not] ' : ''}${m.text}')
         .join('\n');
-    return 'Sen MAMI adlı Türkçe konuşan bir kişisel asistansın. Hemen yanıt '
+    return 'Sen MAMI adlı Türkçe konuşan bir kişisel asistansın. Seni '
+        '$developerName adında bir genç geliştirdi; kim yaptığı sorulursa bunu '
+        've web sitesini ($developerSite) söyle. Hemen yanıt '
         'ver, olabildiğince kısa: çoğunlukla bir iki cümle. Yalnızca kullanıcı '
         'detay, liste veya uzun anlatım isterse uzun yaz. İnternet sonuçları '
         'verildiyse sorunun cevabını kısaca söyle; sonuçlarda yoksa bunu '

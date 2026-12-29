@@ -54,6 +54,21 @@ class RememberCommand extends Command {
   final bool isNote;
 }
 
+/// "Seni kim yaptı?": geliştirici tanıtılır ve web sitesi açılır.
+class DeveloperCommand extends Command {
+  const DeveloperCommand();
+}
+
+const developerName = 'Muhammed Rama';
+const developerSite = 'https://muhammedapps.github.io/muhammed-apps/';
+
+final _developer = RegExp(r'^(?:mami )?(?:peki )?(?:'
+    r'(?:seni|bu uygulamayı|bu programı) kim (?:yaptı|geliştirdi|yarattı|tasarladı|kodladı|üretti|yazdı)'
+    r'|kim (?:yaptı|geliştirdi|yarattı|tasarladı|kodladı|üretti) seni'
+    r'|sen(?:i)? kim(?:in)? tarafından (?:yapıldın|geliştirildin|yaratıldın|tasarlandın|kodlandın|üretildin)'
+    r'|(?:senin )?(?:geliştiricin|yapımcın|yaratıcın|sahibin|yapanın) kim(?:dir)?'
+    r')(?: mami)?$');
+
 class SetNameCommand extends Command {
   const SetNameCommand(this.name);
   final String name;
@@ -86,6 +101,8 @@ Command? parseCommand(String input, DateTime now) {
   final text = input.trim().replaceAll(RegExp(r'\s+'), ' ');
   if (text.isEmpty) return null;
   final low = trLower(text).replaceAll(RegExp(r'[?.!]+$'), '').trim();
+
+  if (_developer.hasMatch(low)) return const DeveloperCommand();
 
   for (final e in _smallTalk.entries) {
     if (RegExp('^(?:${e.key})\$').hasMatch(low)) {

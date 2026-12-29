@@ -66,6 +66,19 @@ void main() {
     expect(WakeDetector().feed('mama nerede'), isNull);
   });
 
+  test('geliştirici sorusu', () {
+    for (final s in [
+      'Seni kim yaptı?',
+      'Mami seni kim geliştirdi',
+      'geliştiricin kim',
+      'sen kim tarafından yapıldın',
+      'bu uygulamayı kim yaptı',
+    ]) {
+      expect(parseCommand(s, now), isA<DeveloperCommand>(), reason: s);
+    }
+    expect(parseCommand('telefonu kim yaptı', now), isNull);
+  });
+
   test('takvim', () {
     String at(DateTime d) => d.toIso8601String();
     check('takvime cuma saat üçte dişçi ekle', ActionType.calendar,
