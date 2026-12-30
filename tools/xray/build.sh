@@ -22,5 +22,10 @@ for d in "$dest"/xray/_internal/mediapipe/modules/*; do
 done
 "$dest/xray/xray" --selftest > "$work/test.jpg"
 test -s "$work/test.jpg"
+# Türkçe dil ayarında da açılmalı (I/ı yüzünden çökme yaşandı).
+localedef -i tr_TR -f UTF-8 "$work/tr_TR.UTF-8"
+LOCPATH="$work" LC_ALL=tr_TR.UTF-8 LANG=tr_TR.UTF-8 \
+  "$dest/xray/xray" --selftest > "$work/test-tr.jpg"
+test -s "$work/test-tr.jpg"
 rm -rf "$work"
 echo "Hazır: $dest/xray/xray"

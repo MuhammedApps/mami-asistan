@@ -11,6 +11,7 @@ satırlar olarak yazılır. stdin kapanınca program çıkar.
 """
 
 import argparse
+import locale
 import os
 import sys
 import threading
@@ -383,6 +384,10 @@ class Tracker:
 
 
 def main():
+    # Türkçe dil ayarında "I" harfi "i" olmaz; mediapipe kendi iç adlarını
+    # küçültürken bozulup çöker. Bu süreç dilden bağımsız çalışmalı.
+    os.environ["LC_ALL"] = "C.UTF-8"
+    locale.setlocale(locale.LC_ALL, "C")
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="/dev/video0")
     parser.add_argument("--selftest", action="store_true",

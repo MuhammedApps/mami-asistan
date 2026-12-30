@@ -77,7 +77,9 @@ class _CameraPanelState extends State<CameraPanel> {
     final helper = _mode.helper != null;
     try {
       final process = helper
-          ? await Process.start(xrayPath(), const [])
+          // Türkçe dil ayarı takip kütüphanesini bozar; dil "C" verilir.
+          ? await Process.start(xrayPath(), const [],
+              environment: const {'LC_ALL': 'C.UTF-8'})
           : await Process.start('ffmpeg', [
               '-hide_banner', '-loglevel', 'error', '-f', 'v4l2', //
               '-i', '/dev/video0', '-vf',
@@ -90,12 +92,15 @@ class _CameraPanelState extends State<CameraPanel> {
       }
       _process = process;
       // Yardımcının "@" ile başlayan satırları el hareketi olaylarıdır.
+      var lastError = '';
       process.stderr
           .transform(const Utf8Decoder(allowMalformed: true))
           .transform(const LineSplitter())
           .listen((line) {
         if (line.startsWith('@') && mounted && run == _run) {
           _event(line.substring(1));
+        } else if (line.contains('Error') || line.contains('açılamadı')) {
+          lastError = line.length > 160 ? line.substring(0, 160) : line;
         }
       });
       unawaited(process.stdin.done.then<void>((_) {}, onError: (_) {}));
@@ -107,12 +112,14 @@ class _CameraPanelState extends State<CameraPanel> {
         }
       });
       if (helper) _configure();
-      unawaited(process.exitCode.then((_) {
+      unawaited(process.exitCode.then((code) {
         if (!mounted || run != _run) return;
         _frame.value = null;
+        // Gerçek sebep ekranda görünsün (kod 2: kamera açılamadı).
         setState(() => _error = helper
-            ? 'Kamera kipi açılamadı. Kamerayı başka bir uygulama '
-                'kullanıyor olabilir.'
+            ? code == 2
+                ? 'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir.'
+                : 'Kamera kipi hata verdi (kod $code).\n$lastError'
             : 'Kameraya erişilemedi (/dev/video0).');
       }));
     } on ProcessException {
