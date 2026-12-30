@@ -2,6 +2,7 @@ library;
 
 export 'src/backup.dart';
 export 'src/controller.dart';
+export 'src/covers.dart';
 export 'src/desktop.dart';
 export 'src/documents.dart';
 export 'src/files.dart';

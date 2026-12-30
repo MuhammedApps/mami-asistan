@@ -70,6 +70,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     final close = find.byTooltip('Kamerayı kapat');
     expect(close, findsOneWidget);
+    await tester.tap(find.byTooltip('Tam ekran'));
+    await tester.pump();
+    expect(find.byTooltip('Küçült'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Küçült'));
+    await tester.pump();
     // Ekranı kapatmaz: sohbet görünür kalır.
     expect(find.text('Size nasıl yardımcı olabilirim?'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -80,6 +86,7 @@ void main() {
   });
 
   testWidgets('kitaplık el hareketi olaylarıyla kullanılır', (tester) async {
+    LibraryView.online = false;
     app.stores.books.items.add(Book(
         id: '1', title: 'Deneme Kitabı', author: 'Yazar', notes: ['ilk not']));
     final key = GlobalKey<LibraryViewState>();

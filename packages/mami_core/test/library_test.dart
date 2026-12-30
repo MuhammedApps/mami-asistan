@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mami_core/mami_core.dart';
 
 void check(bool ok, String name) {
@@ -19,6 +22,39 @@ Future<void> main() async {
       '- Vakıf - Isaac Asimov\n', shelf);
   check(found.length == 1 && found.single.title == 'Vakıf', 'öneri');
   check(summaryPrompt(shelf.single).contains('"Dune"'), 'özet isteği');
+
+  final picture = List.filled(2000, 7);
+  http.Response image() => http.Response.bytes(picture, 200,
+      headers: {'content-type': 'image/jpeg'});
+  final google = CoverService(client: MockClient((r) async {
+    if (r.url.path == '/books/v1/volumes') {
+      return http.Response(
+          jsonEncode({
+            'items': [
+              {
+                'volumeInfo': {
+                  'imageLinks': {'thumbnail': 'http://books.google.com/k'}
+                }
+              }
+            ]
+          }),
+          200);
+    }
+    check(r.url.scheme == 'https', 'kapak https');
+    return image();
+  }));
+  check((await google.fetch('Dune', ''))!.length == 2000, 'google kapağı');
+  final fallback = CoverService(client: MockClient((r) async {
+    if (r.url.host == 'www.googleapis.com') return http.Response('', 429);
+    if (r.url.path == '/search.json') {
+      return http.Response('{"docs":[{"cover_i":5}]}', 200);
+    }
+    return image();
+  }));
+  check(await fallback.fetch('Dune', 'Herbert') != null, 'yedek kaynak');
+  final none =
+      CoverService(client: MockClient((_) async => http.Response('', 500)));
+  check(await none.fetch('Yok', '') == null, 'kapak yok');
 
   final dir = await Directory.systemTemp.createTemp('mami_kitap');
   try {

@@ -9,6 +9,8 @@ SIZE = 640
 CHAINS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12],
           [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]]
 GOLD, FIRE, CYAN = (40, 170, 255), (30, 110, 255), (255, 220, 90)
+# Arayüzden tek tek açılıp kapatılabilen efektler.
+ALL = ("ates", "muhur", "kure", "patlama", "simsek", "iz")
 
 
 def classify(p):
@@ -76,11 +78,17 @@ class Particles:
             setattr(self, name, getattr(self, name)[keep])
         self.vel[:, 1] += self.gravity * dt
         self.pos += self.vel * dt
-        for p, age, life, c in zip(self.pos, self.age, self.life, self.colour):
+        # Hız yönünde kuyruk; genç parçacık beyaza, yaşlısı kızıla çalar.
+        for p, v, age, life, c in zip(self.pos, self.vel, self.age, self.life,
+                                      self.colour):
             f = 1 - age / life
-            if 0 <= p[0] < SIZE and 0 <= p[1] < SIZE:
-                cv2.circle(layer, _xy(p), 1 + int(2.5 * f),
-                           tuple(float(x * f) for x in c), -1, cv2.LINE_AA)
+            hot = max(0.0, f - 0.6) * 2.0
+            colour = (c[0] * f * f + 255 * hot, c[1] * f + 255 * hot * 0.8,
+                      c[2] * min(1.0, f * 1.6) + 255 * hot)
+            if -40 <= p[0] < SIZE + 40 and -40 <= p[1] < SIZE + 40:
+                cv2.line(layer, _xy(p), _xy(p - v * 0.035),
+                         tuple(float(min(255, x)) for x in colour),
+                         1 + int(2 * f), cv2.LINE_AA)
 
 
 def seal(layer, centre, radius, t):
@@ -107,11 +115,24 @@ def seal(layer, centre, radius, t):
         cv2.circle(layer, at(a, 0.72), max(1, int(r * 0.05)), GOLD, 1,
                    cv2.LINE_AA)
         cv2.line(layer, at(a, 0.2), at(a, 0.5), GOLD, 1, cv2.LINE_AA)
+    # Ters dönen üçgenler ve dış halkadaki boncuklar
+    for turn, k in ((t * 0.6, 0.55), (-t * 0.6 + np.pi / 3, 0.55),
+                    (-t * 1.2, 0.33), (t * 1.2 + np.pi / 3, 0.33)):
+        corners = [at(turn + i * 2 * np.pi / 3, k) for i in range(3)]
+        for i in range(3):
+            cv2.line(layer, corners[i], corners[(i + 1) % 3], FIRE, 1,
+                     cv2.LINE_AA)
+    for i in range(24):
+        cv2.circle(layer, at(t * 0.3 + i * np.pi / 12, 1.08), 2 + (i % 4 == 0),
+                   GOLD, -1, cv2.LINE_AA)
 
 
 def planet(layer, centre, radius, t):
     """Nokta örgülü dönen küre ve halkası."""
     r = float(radius)
+    for k in range(5, 0, -1):  # içten dışa sönen çekirdek
+        cv2.circle(layer, _xy(centre), max(1, int(r * k * 0.14)),
+                   (150 - k * 22, 110 - k * 18, 40 - k * 6), -1, cv2.LINE_AA)
     for lat in np.linspace(-1.3, 1.3, 9):
         for lon in np.linspace(0, 2 * np.pi, 18, endpoint=False):
             a = lon + t * 1.3
@@ -163,6 +184,8 @@ class Effects:
         self.tracks = []
         self.trail = deque()
         self.show_skeleton = False
+        self.enabled = set(ALL)
+        self.power = 0.0  # arka planı karartma miktarı
         self.last = None
 
     def _match(self, hands, now):
@@ -192,7 +215,8 @@ class Effects:
             if gesture != track.gesture:
                 if track.gesture == "fist":
                     track.fist_at = now
-                if gesture == "open" and now - track.fist_at < 0.8:
+                if (gesture == "open" and now - track.fist_at < 0.8
+                        and "patlama" in self.enabled):
                     self.particles.emit(centre, 260, 520, 1.1, (120, 220, 255),
                                         gravity=260)
                 track.gesture, track.since, track.fired = gesture, now, False
@@ -202,17 +226,23 @@ class Effects:
             seen.setdefault(gesture, []).append((hand, centre, palm))
 
         opened = seen.get("open", [])
-        if len(opened) == 1:
+        if len(opened) == 1 and "ates" in self.enabled:
             _, centre, palm = opened[0]
-            self.particles.emit(centre, 22, 90, 0.9, FIRE, up=170)
-            self.particles.emit(centre, 7, 45, 0.6, (90, 210, 255), up=130)
+            self.particles.emit(centre, 30, 110, 1.0, FIRE, up=200)
+            self.particles.emit(centre, 12, 55, 0.6, (90, 210, 255), up=150)
             cv2.circle(layer, _xy(centre), int(palm * 0.9), FIRE, 2,
                        cv2.LINE_AA)
-        elif len(opened) >= 2:
+        elif len(opened) >= 2 and "muhur" in self.enabled:
             for _, centre, palm in opened[:2]:
                 seal(layer, centre, palm * 1.5, now)
+                angle = self.rng.uniform(0, 2 * np.pi)
+                rim = centre + palm * 1.5 * np.array(
+                    [np.cos(angle), np.sin(angle)])
+                self.particles.emit(rim, 4, 60, 0.7, GOLD, gravity=90)
 
         pinches = [(h[4] + h[8]) / 2 for h, _, _ in seen.get("pinch", [])]
+        if "kure" not in self.enabled:
+            pinches = []
         if len(pinches) >= 2:
             gap = float(np.linalg.norm(pinches[0] - pinches[1]))
             planet(layer, (pinches[0] + pinches[1]) / 2,
@@ -222,10 +252,10 @@ class Effects:
                    np.clip(seen["pinch"][0][2] * 0.6, 25, 110), now)
 
         points = [h[8] for h, _, _ in seen.get("point", [])]
-        if len(points) >= 2:
+        if len(points) >= 2 and "simsek" in self.enabled:
             lightning(layer, points[0], points[1], self.rng)
             self.trail.clear()
-        elif points:
+        elif len(points) == 1 and "iz" in self.enabled:
             self.trail.append((points[0].copy(), now))
         while self.trail and now - self.trail[0][1] > 1.2:
             self.trail.popleft()
@@ -240,9 +270,16 @@ class Effects:
         if self.show_skeleton:
             for hand in hands:
                 skeleton(layer, hand)
-        glow = cv2.GaussianBlur(cv2.resize(layer, (160, 160)), (0, 0), 3)
-        glow = cv2.resize(glow, (SIZE, SIZE))
-        out = cv2.addWeighted(frame, 1.0, glow, 1.6, 0)
+        # İki katlı parıltı; efekt varken arka plan hafifçe kararır.
+        lit = float(layer.any())
+        self.power += (lit - self.power) * 0.25
+        mid = cv2.GaussianBlur(cv2.resize(layer, (320, 320)), (0, 0), 3)
+        wide = cv2.GaussianBlur(cv2.resize(layer, (80, 80)), (0, 0), 4)
+        out = cv2.convertScaleAbs(frame, alpha=1 - 0.28 * self.power)
+        out = cv2.addWeighted(out, 1.0,
+                              cv2.resize(mid, (SIZE, SIZE)), 1.3, 0)
+        out = cv2.addWeighted(out, 1.0,
+                              cv2.resize(wide, (SIZE, SIZE)), 1.8, 0)
         return cv2.add(out, layer), events
 
 

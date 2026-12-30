@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
@@ -45,6 +46,17 @@ class _CameraPanelState extends State<CameraPanel> {
   int _run = 0;
   CameraMode _mode = CameraMode.normal;
   bool _skeleton = false;
+  bool _full = false;
+  bool _controls = true;
+  final _effects = {for (final e in _effectNames.keys) e};
+  static const _effectNames = {
+    'ates': 'Ateş',
+    'muhur': 'Mühür',
+    'kure': 'Küre',
+    'patlama': 'Patlama',
+    'simsek': 'Şimşek',
+    'iz': 'İz',
+  };
   final _library = GlobalKey<LibraryViewState>();
   bool _twoBoxes = false;
   double _size = 0.55;
@@ -60,7 +72,7 @@ class _CameraPanelState extends State<CameraPanel> {
   }
 
   /// Önce eski süreci kapatır (kamerayı bıraksın), sonra seçili kipi açar.
-  Future<void> _start() async {
+  Future<void> _start({bool plainCamera = false}) async {
     final run = ++_run;
     final old = _process;
     _process = null;
@@ -81,10 +93,16 @@ class _CameraPanelState extends State<CameraPanel> {
           ? await Process.start(xrayPath(), const [],
               environment: const {'LC_ALL': 'C.UTF-8'})
           : await Process.start('ffmpeg', [
-              '-hide_banner', '-loglevel', 'error', '-f', 'v4l2', //
+              '-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer', //
+              '-f', 'v4l2',
+              // Sıkıştırılmış akış 30 kare verir; desteklenmezse atlanır.
+              if (!plainCamera) ...[
+                '-input_format', 'mjpeg', '-framerate', '30', //
+                '-video_size', '1280x720',
+              ],
               '-i', '/dev/video0', '-vf',
-              "crop='min(iw,ih)':'min(iw,ih)',scale=640:640,fps=12",
-              '-q:v', '5', '-f', 'mjpeg', 'pipe:1'
+              "crop='min(iw,ih)':'min(iw,ih)',scale=640:640",
+              '-q:v', '4', '-f', 'mjpeg', 'pipe:1'
             ]);
       if (!mounted || run != _run) {
         process.kill();
@@ -105,15 +123,21 @@ class _CameraPanelState extends State<CameraPanel> {
       });
       unawaited(process.stdin.done.then<void>((_) {}, onError: (_) {}));
       final splitter = JpegSplitter();
+      var received = false;
       process.stdout.listen((chunk) {
         final frames = splitter.add(chunk);
         if (frames.isNotEmpty && mounted && run == _run) {
+          received = true;
           _frame.value = frames.last;
         }
       });
       if (helper) _configure();
       unawaited(process.exitCode.then((code) {
         if (!mounted || run != _run) return;
+        if (!helper && !received && !plainCamera) {
+          unawaited(_start(plainCamera: true));
+          return;
+        }
         _frame.value = null;
         // Gerçek sebep ekranda görünsün (kod 2: kamera açılamadı).
         setState(() => _error = helper
@@ -138,6 +162,7 @@ class _CameraPanelState extends State<CameraPanel> {
   void _configure() {
     _send('mode ${_mode.helper}');
     _send('skeleton ${_skeleton ? 1 : 0}');
+    _send('effects ${_effects.join(',')}');
     _send('count ${_twoBoxes ? 2 : 1}');
     if (!_twoBoxes) _send('size $_size');
   }
@@ -185,9 +210,18 @@ class _CameraPanelState extends State<CameraPanel> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (_full) return _fullScreen(box.biggest);
         // Pencerenin küçük bir bölümü: kısa kenarın yarısını geçmez.
         final side = (box.biggest.shortestSide * 0.46).clamp(260.0, 420.0);
-        final height = side + (_mode == CameraMode.xray ? 190 : 140);
+        final height = side +
+            (!_controls
+                ? 100
+                : switch (_mode) {
+                    CameraMode.normal => 140,
+                    CameraMode.xray => 195,
+                    CameraMode.effect => 250,
+                    CameraMode.book => 180,
+                  });
         final maxX = (box.maxWidth - side - 8).clamp(8.0, double.infinity);
         final maxY = (box.maxHeight - height - 8).clamp(8.0, double.infinity);
         final wanted = _position ?? Offset(maxX - 8, maxY - 60);
@@ -198,49 +232,104 @@ class _CameraPanelState extends State<CameraPanel> {
             left: at.dx,
             top: at.dy,
             width: side,
-            child: _window(side, at),
+            child: _window(side, at, box.maxHeight - 16),
           ),
         ]);
       });
 
-  Widget _window(double side, Offset at) => Material(
+  Widget _window(double side, Offset at, double maxHeight) => Material(
         elevation: 12,
         color: MamiColors.background,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: MamiColors.border)),
         clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onPanUpdate: (d) =>
-                setState(() => _position = (_position ?? at) + d.delta),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.move,
-              child: SizedBox(
-                height: 40,
-                child: Row(children: [
-                  const SizedBox(width: 12),
-                  const Text('Kamera',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                  const Spacer(),
-                  IconButton(
-                      tooltip: 'Kamerayı kapat',
-                      onPressed: widget.app.closeCamera,
-                      icon: const Icon(Icons.close, size: 18)),
-                ]),
-              ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanUpdate: (d) =>
+                  setState(() => _position = (_position ?? at) + d.delta),
+              child: MouseRegion(
+                  cursor: SystemMouseCursors.move, child: _header()),
             ),
-          ),
-          SizedBox(width: side, height: side, child: _view(side)),
+            SizedBox(width: side, height: side, child: _view(side)),
+            Flexible(
+                child: SingleChildScrollView(
+                    child: Column(children: _panel()))),
+          ]),
+        ),
+      );
+
+  /// Tam ekran: görüntü solda büyük, düğmeler sağda.
+  Widget _fullScreen(Size size) {
+    final panel = _controls ? 280.0 : 0.0;
+    final side = (size.width - panel - 16)
+        .clamp(200.0, (size.height - 56).clamp(200.0, double.infinity))
+        .toDouble();
+    return Material(
+      color: MamiColors.background,
+      child: Column(children: [
+        _header(),
+        Expanded(
+          child: Row(children: [
+            Expanded(
+                child: Center(
+                    child: SizedBox(
+                        width: side, height: side, child: _view(side)))),
+            if (_controls)
+              SizedBox(
+                  width: panel,
+                  child: SingleChildScrollView(
+                      child: Column(children: _panel()))),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _header() => SizedBox(
+        height: 40,
+        child: Row(children: [
+          const SizedBox(width: 12),
+          const Expanded(
+              child: Text('Kamera',
+                  style: TextStyle(fontWeight: FontWeight.w700))),
+          if (_xrayAvailable)
+            IconButton(
+                tooltip: _controls ? 'Özellikleri gizle' : 'Özellikleri göster',
+                onPressed: () => setState(() => _controls = !_controls),
+                icon: Icon(_controls ? Icons.tune : Icons.tune_outlined,
+                    size: 18, color: _controls ? null : MamiColors.muted)),
+          if (!_controls)
+            IconButton(
+                tooltip: 'Fotoğraf çek',
+                onPressed: _take,
+                icon: const Icon(Icons.camera_alt, size: 18)),
+          IconButton(
+              tooltip: _full ? 'Küçült' : 'Tam ekran',
+              onPressed: () => setState(() => _full = !_full),
+              icon: Icon(_full ? Icons.fullscreen_exit : Icons.fullscreen,
+                  size: 20)),
+          IconButton(
+              tooltip: 'Kamerayı kapat',
+              onPressed: widget.app.closeCamera,
+              icon: const Icon(Icons.close, size: 18)),
+        ]),
+      );
+
+  List<Widget> _panel() => !_controls
+      ? const []
+      : [
           if (_xrayAvailable)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Wrap(spacing: 4, children: [
+              child: Wrap(spacing: 4, runSpacing: 4, children: [
                 for (final mode in CameraMode.values)
                   ChoiceChip(
-                    label: Text(mode.label,
-                        style: const TextStyle(fontSize: 11)),
+                    label:
+                        Text(mode.label, style: const TextStyle(fontSize: 11)),
                     labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                     visualDensity: VisualDensity.compact,
                     showCheckmark: false,
@@ -251,9 +340,9 @@ class _CameraPanelState extends State<CameraPanel> {
             ),
           if (_mode == CameraMode.xray) _boxControls(),
           if (_mode == CameraMode.effect) _effectControls(),
-          if (_mode == CameraMode.book) _hint(
-              'Parmak birleştir: kitap seç · El kaydır: sayfa\n'
-              'Başparmak: özeti oku · Yumruk: rafa koy'),
+          if (_mode == CameraMode.book)
+            _hint('Parmak birleştir: kitap seç · El kaydır: sayfa\n'
+                'Başparmak: özeti oku · Yumruk: rafa koy'),
           Padding(
             padding: const EdgeInsets.all(8),
             child: ValueListenableBuilder<Uint8List?>(
@@ -264,8 +353,7 @@ class _CameraPanelState extends State<CameraPanel> {
                   label: const Text('Çek')),
             ),
           ),
-        ]),
-      );
+        ];
 
   Widget _view(double side) => Stack(children: [
         Positioned.fill(child: _video(side)),
@@ -281,6 +369,29 @@ class _CameraPanelState extends State<CameraPanel> {
       );
 
   Widget _effectControls() => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+          child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final effect in _effectNames.entries)
+                  FilterChip(
+                    label: Text(effect.value,
+                        style: const TextStyle(fontSize: 10.5)),
+                    visualDensity: VisualDensity.compact,
+                    showCheckmark: false,
+                    selected: _effects.contains(effect.key),
+                    onSelected: (on) {
+                      setState(() => on
+                          ? _effects.add(effect.key)
+                          : _effects.remove(effect.key));
+                      _send('effects ${_effects.join(',')}');
+                    },
+                  ),
+              ]),
+        ),
         _hint('Avuç: ateş · İki avuç: mühür · Parmak birleştir: küre\n'
             'Yumruk→avuç: patlama · İki işaret parmağı: şimşek\n'
             'Tek işaret: iz · Yumruğu tut: sustur'),
@@ -328,11 +439,7 @@ class _CameraPanelState extends State<CameraPanel> {
                       // yardımcıdan zaten aynalı gelir.
                       : Transform.flip(
                           flipX: _mode.helper == null,
-                          child: Image.memory(frame,
-                              width: side,
-                              height: side,
-                              fit: BoxFit.cover,
-                              gaplessPlayback: true),
+                          child: _FrameView(frame),
                         ),
                 ),
               ),
@@ -372,4 +479,70 @@ class _CameraPanelState extends State<CameraPanel> {
               style: TextStyle(fontSize: 11, color: MamiColors.muted)),
         ]),
       );
+}
+
+/// Akan kareleri çizer. Image.memory her kareyi önbelleğe koyup takılmaya
+/// yol açtığı için kare burada çözülür; çözüm sürerken gelenler atlanır.
+class _FrameView extends StatefulWidget {
+  const _FrameView(this.bytes);
+  final Uint8List bytes;
+
+  @override
+  State<_FrameView> createState() => _FrameViewState();
+}
+
+class _FrameViewState extends State<_FrameView> {
+  ui.Image? _image;
+  Uint8List? _next;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _decode(widget.bytes);
+  }
+
+  @override
+  void didUpdateWidget(_FrameView old) {
+    super.didUpdateWidget(old);
+    _decode(widget.bytes);
+  }
+
+  Future<void> _decode(Uint8List bytes) async {
+    _next = bytes;
+    if (_busy) return;
+    _busy = true;
+    while (mounted && _next != null) {
+      final current = _next!;
+      _next = null;
+      try {
+        final codec = await ui.instantiateImageCodec(current);
+        final image = (await codec.getNextFrame()).image;
+        codec.dispose();
+        if (!mounted) {
+          image.dispose();
+          break;
+        }
+        final old = _image;
+        setState(() => _image = image);
+        old?.dispose();
+      } catch (_) {
+        // Bozuk kare atlanır.
+      }
+    }
+    _busy = false;
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.expand(
+      child: RawImage(
+          image: _image,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium));
 }

@@ -56,6 +56,14 @@ effects = Effects()
 run(effects, [[hand("fist")]] * 3 + [[hand("open")]])
 assert len(effects.particles.age) > 200
 
+# Kapatılan efekt çizilmez, susturma yine çalışır.
+off = Effects()
+off.enabled = set()
+_, out = run(off, [[hand("open")]] * 4)
+assert not out.any()
+found, _ = run(off, [[hand("fist")]] * 20, start=5)
+assert found == ["mute"], found
+
 # Kitaplık: seçme bir kez, sayfa çevirme, başparmak ve yumruk.
 found, _ = run(BookControls(), [[hand("pinch")]] * 8)
 assert sum(e.startswith("select") for e in found) == 1, found

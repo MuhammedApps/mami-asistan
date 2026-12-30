@@ -21,7 +21,7 @@ import types
 import cv2
 import numpy as np
 
-from effects import BookControls, Effects
+from effects import ALL, BookControls, Effects
 
 SIZE = 640
 
@@ -56,6 +56,7 @@ class Boxes:
         self.lock = threading.Lock()
         self.mode = "xray"
         self.skeleton = False
+        self.effects = set(ALL)
 
     def command(self, line):
         parts = line.split()
@@ -65,6 +66,9 @@ class Boxes:
             return
         if len(parts) == 2 and parts[0] == "skeleton":
             self.skeleton = parts[1] == "1"
+            return
+        if parts and parts[0] == "effects":
+            self.effects = set(parts[1].split(",")) if len(parts) > 1 else set()
             return
         try:
             name, values = parts[0], [float(v) for v in parts[1:]]
@@ -308,6 +312,28 @@ def draw_hand(layer, p):
     np.maximum(layer, _volume(mask, r * 0.35), out=layer)
 
 
+_cache = {}
+
+
+def _grain(shape):
+    if ("grain", shape) not in _cache:
+        rng = np.random.default_rng(7)
+        noise = sum(
+            cv2.resize(rng.random((shape[0] // k, shape[1] // k)).astype(
+                np.float32), shape[::-1], interpolation=cv2.INTER_CUBIC) * w
+            for k, w in ((3, 0.22), (9, 0.2), (28, 0.16)))
+        _cache[("grain", shape)] = np.clip(0.73 + noise, 0.7, 1.25)
+    return _cache[("grain", shape)]
+
+
+def _scanlines(shape):
+    if ("lines", shape) not in _cache:
+        rows = 0.93 + 0.07 * np.cos(np.arange(shape[0]) * np.pi / 2)
+        _cache[("lines", shape)] = np.repeat(
+            rows[:, None], shape[1], 1).astype(np.float32)
+    return _cache[("lines", shape)]
+
+
 def render(frame, faces, hands, boxes):
     """Kutuların içini röntgen görünümüne çevirir."""
     bone = np.zeros(frame.shape[:2], np.float32)
@@ -319,11 +345,14 @@ def render(frame, faces, hands, boxes):
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
     plate = cv2.merge([gray * 0.62 + 26, gray * 0.40 + 12, gray * 0.34 + 8])
 
-    soft = cv2.GaussianBlur(bone, (0, 0), 1.0)
-    glow = cv2.GaussianBlur(bone, (0, 0), 9.0)
+    bone = bone * _grain(bone.shape)  # düz boya yerine kemik dokusu
+    soft = cv2.GaussianBlur(bone, (0, 0), 0.8)
+    small = cv2.resize(bone, (SIZE // 4, SIZE // 4))  # ışıma küçükte hızlı
+    glow = cv2.resize(cv2.GaussianBlur(small, (0, 0), 2.6), bone.shape[::-1])
     tint = np.array([255, 236, 226], np.float32)  # BGR: mavimsi beyaz
     halo = np.array([230, 140, 150], np.float32)  # morumsu ışıma
-    xray = plate + glow[..., None] * halo * 0.45
+    xray = plate + glow[..., None] * halo * 0.75
+    xray *= _scanlines(bone.shape)[..., None]
     alpha = np.clip(soft, 0, 1)[..., None]
     xray = xray * (1 - alpha) + tint * alpha
     xray = np.clip(xray, 0, 255).astype(np.uint8)
@@ -367,7 +396,7 @@ class Tracker:
             static_image_mode=still, max_num_faces=2,
             min_detection_confidence=0.5, min_tracking_confidence=0.5)
         self.hand = mp.solutions.hands.Hands(
-            static_image_mode=still, max_num_hands=4,
+            static_image_mode=still, max_num_hands=2, model_complexity=0,
             min_detection_confidence=0.5, min_tracking_confidence=0.5)
 
     def __call__(self, frame, faces=True):
@@ -381,6 +410,85 @@ class Tracker:
         found = self.face.process(rgb).multi_face_landmarks if faces else None
         return (points(found),
                 points(self.hand.process(rgb).multi_hand_landmarks))
+
+
+class Camera:
+    """Kamerayı ayrı iş parçacığında okur; hep en yeni kare verilir."""
+
+    def __init__(self, device, stop):
+        live = device.startswith("/dev/")
+        self.capture = cv2.VideoCapture(
+            device, cv2.CAP_V4L2 if live else cv2.CAP_ANY)
+        if live:
+            # MJPG olmadan USB kameraların çoğu 1280x720'de ~10 kare verir.
+            self.capture.set(cv2.CAP_PROP_FOURCC,
+                             cv2.VideoWriter_fourcc(*"MJPG"))
+            self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            self.capture.set(cv2.CAP_PROP_FPS, 30)
+            self.capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        self.pause = 0 if live else 1 / (self.capture.get(5) or 30)
+        self.stop = stop
+        self.frame, self.number, self.failed = None, 0, False
+        self.ready = threading.Condition()
+        self.thread = threading.Thread(target=self._read, daemon=True)
+
+    def _read(self):
+        while not self.stop.is_set():
+            ok, frame = self.capture.read()
+            frame = square(cv2.flip(frame, 1)) if ok else None
+            with self.ready:
+                self.frame, self.failed = frame, not ok
+                self.number += 1
+                self.ready.notify_all()
+            if not ok:
+                return
+            if self.pause:
+                time.sleep(self.pause)
+
+    def next(self, after):
+        """(kare, numara); hata ya da çıkışta kare None."""
+        with self.ready:
+            while self.number <= after and not self.stop.is_set():
+                self.ready.wait(0.2)
+            return (None if self.stop.is_set() else self.frame), self.number
+
+
+class Tracking(threading.Thread):
+    """Takip görüntüyü bekletmesin diye kendi iş parçacığında çalışır."""
+
+    def __init__(self, tracker, camera, boxes):
+        super().__init__(daemon=True)
+        self.tracker, self.camera, self.boxes = tracker, camera, boxes
+        self.result = ([], [])
+
+    def run(self):
+        seen = 0
+        while True:
+            frame, seen = self.camera.next(seen)
+            if frame is None:
+                return
+            self.result = self.tracker(frame, faces=self.boxes.mode == "xray")
+
+
+class Smoother:
+    """Takip seyrek geldiğinde noktalar sıçramadan kayarak ilerler."""
+
+    def __init__(self):
+        self.shown = []
+
+    def __call__(self, found):
+        out, old = [], list(self.shown)
+        for points in found:
+            near = min(range(len(old)), default=None,
+                       key=lambda i: np.linalg.norm(old[i][0] - points[0]))
+            if near is not None and \
+                    np.linalg.norm(old[near][0] - points[0]) < 120:
+                before = old.pop(near)
+                points = before + (points - before) * 0.6
+            out.append(points)
+        self.shown = out
+        return out
 
 
 def main():
@@ -409,15 +517,6 @@ def main():
         out.flush()
         return 0 if ok else 1
 
-    camera = cv2.VideoCapture(
-        args.device,
-        cv2.CAP_V4L2 if args.device.startswith("/dev/") else cv2.CAP_ANY)
-    camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-    camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-    if not camera.isOpened():
-        print("kamera açılamadı", file=sys.stderr)
-        return 2
-
     boxes = Boxes()
     stop = threading.Event()
 
@@ -426,22 +525,32 @@ def main():
             boxes.command(line)
         stop.set()
 
+    camera = Camera(args.device, stop)
+    if not camera.capture.isOpened():
+        print("kamera açılamadı", file=sys.stderr)
+        return 2
     threading.Thread(target=commands, daemon=True).start()
-    tracker = Tracker()
+    tracking = Tracking(Tracker(), camera, boxes)
+    camera.thread.start()
+    tracking.start()
     effects, books, mode = Effects(), BookControls(), None
+    faces_at, hands_at = Smoother(), Smoother()
+    seen, status = 0, 0
     try:
         while not stop.is_set():
-            ok, frame = camera.read()
-            if not ok:
-                return 2
-            frame = square(cv2.flip(frame, 1))
+            frame, seen = camera.next(seen)
+            if frame is None:
+                status = 0 if stop.is_set() else 2
+                break
             if mode != boxes.mode:
                 mode = boxes.mode
                 effects, books = Effects(), BookControls()
-            faces, hands = tracker(frame, faces=mode == "xray")
+            faces, hands = tracking.result
+            faces, hands = faces_at(faces), hands_at(hands)
             events = []
             if mode == "effect":
                 effects.show_skeleton = boxes.skeleton
+                effects.enabled = boxes.effects
                 image, events = effects.apply(frame, hands, time.monotonic())
             elif mode == "book":
                 image, events = books.apply(frame, hands, time.monotonic())
@@ -451,15 +560,19 @@ def main():
                     image = render(frame, faces, hands, boxes.items)
             if events:
                 os.write(2, "".join(f"\n@{e}\n" for e in events).encode())
-            ok, jpg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 82])
+            ok, jpg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 84])
             if ok:
                 out.write(jpg.tobytes())
                 out.flush()
     except (BrokenPipeError, KeyboardInterrupt):
         pass
     finally:
-        camera.release()
-    return 0
+        stop.set()
+        # Yerel kitaplıklar hâlâ çalışırken kapanırsa çökebiliyor.
+        tracking.join(timeout=2)
+        camera.thread.join(timeout=2)
+        camera.capture.release()
+    return status
 
 
 if __name__ == "__main__":
