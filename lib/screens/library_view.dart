@@ -123,6 +123,8 @@ class LibraryViewState extends State<LibraryView> {
 
   /// Yardımcıdan gelen olay: "select x y", "swipe left", "thumb" ...
   void handle(String event) {
+    // Bir iletişim kutusu açıkken arkadaki kitaplık el hareketiyle değişmesin.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final parts = event.split(' ');
     Offset? at() {
       final x = double.tryParse(parts.length > 1 ? parts[1] : '');
@@ -179,6 +181,11 @@ class LibraryViewState extends State<LibraryView> {
       if (book.summary.isEmpty) {
         final reply = await app.controller.ask(summaryPrompt(book));
         if (reply.isEmpty) throw const FormatException('Yanıt boş geldi.');
+        // "Tanımıyorum" yanıtı kaydedilmez; sonra yeniden sorulabilsin.
+        if (reply.contains('tanımıyorum') && reply.length < 80) {
+          app.toast(reply);
+          return;
+        }
         book.summary = reply;
         await app.stores.books.save();
       }

@@ -208,3 +208,31 @@ List<String> splitSentences(String text, {int limit = 220}) {
   }
   return out;
 }
+
+/// Bilgisayardaki kamera penceresi için sesli istekler.
+enum CameraAsk { open, close, normal, xray, effect, book, full, small, phone, computer }
+
+const _open = r'(?: (?:aç|geç)| (?:modu|kipi|moduna|kipine|efekti)(?:nu|ni|nı)?(?: (?:aç|geç))?)';
+final _cameraAsks = <CameraAsk, RegExp>{
+  CameraAsk.open: RegExp(r'^kamerayı aç$'),
+  CameraAsk.close: RegExp(r'^kamerayı kapat$'),
+  CameraAsk.normal: RegExp(r'^normal (?:kamera(?:ya)?|mod(?:a|u)?)(?: (?:aç|geç))?$'),
+  CameraAsk.xray: RegExp('^röntgen$_open\$'),
+  CameraAsk.effect: RegExp('^efekt$_open\$'),
+  CameraAsk.book: RegExp('^(?:kitap$_open|kitaplığı aç)\$'),
+  CameraAsk.full: RegExp(r'^(?:kamerayı )?tam ekran(?: yap)?$'),
+  CameraAsk.small: RegExp(r'^kamerayı küçült$'),
+  CameraAsk.phone: RegExp(r'^telefon kamerası(?:na geç|nı aç)$'),
+  CameraAsk.computer: RegExp(r'^bilgisayar kamerası(?:na geç|nı aç)$'),
+};
+
+/// Cümlenin tamamı bir kamera isteğiyse onu, değilse null döndürür.
+CameraAsk? parseCameraAsk(String text) {
+  final low = trLower(text.trim().replaceAll(RegExp(r'\s+'), ' '))
+      .replaceAll(RegExp(r'[?.!,]+$'), '')
+      .trim();
+  for (final entry in _cameraAsks.entries) {
+    if (entry.value.hasMatch(low)) return entry.key;
+  }
+  return null;
+}

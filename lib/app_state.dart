@@ -8,6 +8,7 @@ import 'package:mami_core/mami_core.dart';
 
 import 'screens/camera.dart';
 import 'screens/stream.dart';
+import 'services/camera_control.dart';
 import 'services/capture.dart';
 import 'services/link.dart';
 import 'services/notifications.dart';
@@ -57,6 +58,7 @@ class AppState extends ChangeNotifier {
     link?.onMessage = toast;
     link?.onReply = _pcReply;
     link?.onRemoteCamera = _showRemoteCamera;
+    if (!Platform.isAndroid) controller.camera = _cameraAsk;
     link?.onCameraRequest = _cameraRequested;
     wake?.onWake = _woke;
     wake?.onChange = notifyListeners;
@@ -176,15 +178,43 @@ class AppState extends ChangeNotifier {
 
   bool _viewing = false;
 
-  Future<void> _showRemoteCamera() async {
-    final navigator = navigatorKey.currentState;
-    if (_viewing || navigator == null) return;
-    _viewing = true;
-    await navigator.push(MaterialPageRoute<void>(
-        builder: (_) => RemoteCameraScreen(link!, captures,
-            onSaved: (_) => toast('Kare Dosyalar bölümüne kaydedildi.'))));
-    _viewing = false;
-    link!.closeRemoteCamera();
+  /// Telefondan yayın başlayınca küçük kamera penceresi açılır.
+  void _showRemoteCamera() {
+    cameraPanel = true;
+    camera.set(phone: true);
+    notifyListeners();
+  }
+
+  String _cameraAsk(CameraAsk ask) {
+    if (ask == CameraAsk.close) {
+      closeCamera();
+      return 'Kamerayı kapattım.';
+    }
+    if (!settings.allowCamera) return 'Kamera izni kapalı (Ayarlar > İzinler).';
+    switch (ask) {
+      case CameraAsk.open:
+      case CameraAsk.close:
+        break;
+      case CameraAsk.normal:
+        camera.set(mode: CameraMode.normal);
+      case CameraAsk.xray:
+        camera.set(mode: CameraMode.xray);
+      case CameraAsk.effect:
+        camera.set(mode: CameraMode.effect);
+      case CameraAsk.book:
+        camera.set(mode: CameraMode.book);
+      case CameraAsk.full:
+        camera.set(full: true);
+      case CameraAsk.small:
+        camera.set(full: false);
+      case CameraAsk.phone:
+        camera.set(phone: true);
+      case CameraAsk.computer:
+        camera.set(phone: false);
+    }
+    cameraPanel = true;
+    notifyListeners();
+    return 'Tamam.';
   }
 
   /// Telefon: yayın ekranını açar. Görüntü yalnızca kullanıcı onayıyla gider.
@@ -245,6 +275,7 @@ class AppState extends ChangeNotifier {
   bool micActive = false;
   bool showInput = false;
   bool cameraPanel = false;
+  final camera = CameraControl();
   final _timers = <Timer>[];
 
   Stores get stores => controller.stores;
@@ -433,6 +464,8 @@ class AppState extends ChangeNotifier {
 
   void closeCamera() {
     cameraPanel = false;
+    if (camera.phone) link?.closeRemoteCamera();
+    camera.set(phone: false, full: false);
     notifyListeners();
   }
 

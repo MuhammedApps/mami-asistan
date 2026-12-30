@@ -76,6 +76,17 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Küçült'));
     await tester.pump();
+    // Sesle tam ekran ve telefon kamerası; eşleşme yoksa açıklama görünür.
+    app.controller.camera!(CameraAsk.full);
+    await tester.pump();
+    expect(find.byTooltip('Küçült'), findsOneWidget);
+    app.controller.camera!(CameraAsk.small);
+    app.controller.camera!(CameraAsk.phone);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('telefonu'), findsOneWidget);
+    expect(find.text('Nasıl kullanılır?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     // Ekranı kapatmaz: sohbet görünür kalır.
     expect(find.text('Size nasıl yardımcı olabilirim?'), findsOneWidget);
     expect(tester.takeException(), isNull);

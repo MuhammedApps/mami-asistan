@@ -6,6 +6,24 @@ import 'package:mami_core/mami_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  const asks = {
+    'Kamerayı aç': CameraAsk.open,
+    'kamerayı kapat.': CameraAsk.close,
+    'Röntgen modu': CameraAsk.xray,
+    'röntgeni aç': null,
+    'röntgen aç': CameraAsk.xray,
+    'efekt moduna geç': CameraAsk.effect,
+    'Kitap modunu aç': CameraAsk.book,
+    'kitap oku': null,
+    'kamerayı tam ekran yap': CameraAsk.full,
+    'Telefon kamerasına geç': CameraAsk.phone,
+    'röntgen nedir': null,
+  };
+  for (final e in asks.entries) {
+    if (parseCameraAsk(e.key) != e.value) {
+      throw StateError('kamera isteği: ${e.key} -> ${parseCameraAsk(e.key)}');
+    }
+  }
   group('uyandırma sözcüğü', () {
     var now = DateTime(2027, 1, 1, 12);
     WakeDetector detector([String word = defaultWakeWord]) =>

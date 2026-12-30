@@ -353,6 +353,10 @@ class LinkService extends ChangeNotifier {
     }
     final custom = matchCommand(text, controller.stores.commands.items);
     if (custom != null) return runShell(custom);
+    final ask = parseCameraAsk(text);
+    if (ask != null && controller.camera != null) {
+      return controller.camera!(ask);
+    }
     final command = parseCommand(text, controller.now());
     if (command is DeviceCommand) {
       return controller.performAction(command.action,

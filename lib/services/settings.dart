@@ -59,6 +59,9 @@ class Settings {
   bool continuous = true;
   bool strongAnswers = true;
 
+  /// Kamera penceresinin seçilen boyutu; 0: otomatik.
+  double cameraSize = 0;
+
   Future<void> load() async {
     final f = file;
     if (f == null || !await f.exists()) return;
@@ -98,6 +101,7 @@ class Settings {
       if (RegExp(r'^\d{2}:\d{2}$').hasMatch(time)) briefingTime = time;
       briefedOn = j['briefedOn'] as String? ?? '';
       strongAnswers = j['strongAnswers'] as bool? ?? true;
+      cameraSize = (j['cameraSize'] as num? ?? 0).toDouble();
     } catch (_) {}
   }
 
@@ -132,6 +136,7 @@ class Settings {
       'briefingTime': briefingTime,
       'briefedOn': briefedOn,
       'strongAnswers': strongAnswers,
+      'cameraSize': cameraSize,
     }));
   }
 }

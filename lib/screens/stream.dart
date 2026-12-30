@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -62,10 +61,10 @@ class _StreamScreenState extends State<StreamScreen>
     }
   }
 
-  /// En fazla saniyede 10 kare; önceki gönderilmeden yenisi alınmaz.
+  /// En fazla saniyede 18 kare; önceki gönderilmeden yenisi alınmaz.
   Future<void> _frame(CameraImage image) async {
     final now = DateTime.now();
-    if (_busy || _closed || now.difference(_last).inMilliseconds < 100) return;
+    if (_busy || _closed || now.difference(_last).inMilliseconds < 55) return;
     _busy = true;
     _last = now;
     try {
@@ -141,36 +140,5 @@ class _StreamScreenState extends State<StreamScreen>
                       ? CameraPreview(_camera!)
                       : const CircularProgressIndicator())),
         ]),
-      );
-}
-
-/// Bilgisayar: telefonun kamerasından gelen canlı görüntü.
-class RemoteCameraScreen extends StatelessWidget {
-  const RemoteCameraScreen(this.link, this.captures, {super.key, this.onSaved});
-  final LinkService link;
-  final CaptureService captures;
-  final void Function(File file)? onSaved;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(title: const Text('Telefon kamerası (canlı)')),
-        body: ValueListenableBuilder(
-          valueListenable: link.remoteFrame,
-          builder: (context, frame, _) => Center(
-              child: frame == null
-                  ? const Text('Yayın durdu.')
-                  : Image.memory(frame, gaplessPlayback: true)),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-        floatingActionButton: FloatingActionButton.extended(
-            icon: const Icon(Icons.camera_alt),
-            label: const Text('Kareyi kaydet'),
-            onPressed: () async {
-              final frame = link.remoteFrame.value;
-              if (frame == null) return;
-              final file = await captures.saveBytes('telefon.jpg', frame);
-              onSaved?.call(File(file.path));
-            }),
       );
 }

@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.12.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.13.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -187,6 +187,14 @@ düğmelerini gizleyebilirsiniz. Efektleri tek tek kapatıp açabilirsiniz.
 Kitap kapakları Google Books ve Open Library'den alınır; bunun için kitap adı
 ve yazarı bu hizmetlere gönderilir. Kapak bulunamazsa düz renkli kapak görünür.
 Öneriler, Kitap kipi açılınca önceden istenir (ücretsiz kotadan bir istek).
+
+Pencere köşesindeki düğmeyi sürükleyerek boyutu ayarlayın. **?** kullanım
+rehberini açar. Telefon simgesi eşleşmiş telefonun kamerasına geçer: görüntü
+yerel ağdan bilgisayara gelir ve aynı kipler orada uygulanır. Telefonda MAMI
+açık olmalıdır; arka kamerada görüntü ters görünürse **Aynala**'yı kullanın.
+
+Sesle: "kamerayı aç/kapat", "röntgen aç", "efekt modu", "kitap modu",
+"tam ekran", "telefon kamerasına geç", "bilgisayar kamerasına geç".
 
 ### Efekt kipi
 

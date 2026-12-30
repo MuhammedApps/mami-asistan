@@ -11,6 +11,7 @@ import 'offline.dart';
 import 'platform.dart';
 import 'research.dart';
 import 'stores.dart';
+import 'voice_commands.dart';
 import 'turkish.dart';
 import 'weather.dart';
 
@@ -63,6 +64,9 @@ class AssistantController {
   /// Eşleşmiş bilgisayara iletilecek cümle mi? İletilirse sonucu döndürür,
   /// değilse null (yalnızca telefonda dolu).
   Future<String>? Function(String text)? remoteVoice;
+
+  /// Kamera penceresini yönetir (yalnızca bilgisayarda dolu).
+  String Function(CameraAsk ask)? camera;
 
   /// Eklenen dosyaları okur (şifreliyse açar).
   Future<List<int>> Function(String path) readFile =
@@ -189,13 +193,18 @@ class AssistantController {
 
     try {
       final forwarded = attachment == null ? remoteVoice?.call(text) : null;
-      final command = attachment == null && forwarded == null
+      final ask = attachment == null && forwarded == null && camera != null
+          ? parseCameraAsk(text)
+          : null;
+      final command = attachment == null && forwarded == null && ask == null
           ? parseCommand(text, now())
           : null;
-      if (forwarded != null || command != null) {
+      if (forwarded != null || ask != null || command != null) {
         reply.text = forwarded != null
             ? await forwarded
-            : await _runCommand(command!);
+            : ask != null
+                ? camera!(ask)
+                : await _runCommand(command!);
         reply.isPrivate = command is ReadNotificationsCommand;
         if (generation != _generation) return;
         chat.messages.add(reply);

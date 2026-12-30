@@ -6,7 +6,7 @@ stdout'a MJPEG olarak yazar. Bu bir eğlence efektidir, gerçek röntgen değild
 
 Kipler: xray (röntgen), effect (el efektleri), book (kitaplık hareketleri).
 stdin komutları: "mode K", "skeleton 0|1"; röntgen için "move X Y" (0-1),
-"size S" (0.2-1), "count N" (1-2). Arayüze olaylar stderr'e "@" ile başlayan
+"size S" (0.2-1), "count N" (1-2). --stdin ile kareler de stdin'den gelir. Arayüze olaylar stderr'e "@" ile başlayan
 satırlar olarak yazılır. stdin kapanınca program çıkar.
 """
 
@@ -57,12 +57,16 @@ class Boxes:
         self.mode = "xray"
         self.skeleton = False
         self.effects = set(ALL)
+        self.mirror = False
 
     def command(self, line):
         parts = line.split()
         if len(parts) == 2 and parts[0] == "mode":
             if parts[1] in ("xray", "effect", "book"):
                 self.mode = parts[1]
+            return
+        if len(parts) == 2 and parts[0] == "mirror":
+            self.mirror = parts[1] == "1"
             return
         if len(parts) == 2 and parts[0] == "skeleton":
             self.skeleton = parts[1] == "1"
@@ -454,6 +458,27 @@ class Camera:
             return (None if self.stop.is_set() else self.frame), self.number
 
 
+class Feed:
+    """Kamera yerine stdin'den gelen JPEG kareler (telefon kamerası)."""
+
+    def __init__(self, stop):
+        self.stop = stop
+        self.frame, self.number = None, 0
+        self.ready = threading.Condition()
+
+    def push(self, data, mirror):
+        frame = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        if frame is None:
+            return
+        frame = square(cv2.flip(frame, 1) if mirror else frame)
+        with self.ready:
+            self.frame = frame
+            self.number += 1
+            self.ready.notify_all()
+
+    next = Camera.next
+
+
 class Tracking(threading.Thread):
     """Takip görüntüyü bekletmesin diye kendi iş parçacığında çalışır."""
 
@@ -500,6 +525,8 @@ def main():
     parser.add_argument("--device", default="/dev/video0")
     parser.add_argument("--selftest", action="store_true",
                         help="kamerasız: modelleri yükle ve bir kare işle")
+    parser.add_argument("--stdin", action="store_true",
+                        help="kareleri stdin'den al: 'frame N' satırı + N bayt")
     args = parser.parse_args()
 
     # Kütüphaneler stdout'a yazarsa görüntü akışı bozulmasın.
@@ -520,18 +547,27 @@ def main():
     boxes = Boxes()
     stop = threading.Event()
 
-    def commands():
-        for line in sys.stdin:
-            boxes.command(line)
-        stop.set()
-
-    camera = Camera(args.device, stop)
-    if not camera.capture.isOpened():
+    camera = Feed(stop) if args.stdin else Camera(args.device, stop)
+    if not args.stdin and not camera.capture.isOpened():
         print("kamera açılamadı", file=sys.stderr)
         return 2
+
+    def commands():
+        stream = sys.stdin.buffer
+        for line in iter(stream.readline, b""):
+            if line.startswith(b"frame "):
+                size = int(line[6:])
+                data = stream.read(size)
+                if len(data) == size:
+                    camera.push(data, boxes.mirror)
+            else:
+                boxes.command(line.decode("utf-8", "replace"))
+        stop.set()
+
     threading.Thread(target=commands, daemon=True).start()
     tracking = Tracking(Tracker(), camera, boxes)
-    camera.thread.start()
+    if not args.stdin:
+        camera.thread.start()
     tracking.start()
     effects, books, mode = Effects(), BookControls(), None
     faces_at, hands_at = Smoother(), Smoother()
@@ -570,8 +606,9 @@ def main():
         stop.set()
         # Yerel kitaplıklar hâlâ çalışırken kapanırsa çökebiliyor.
         tracking.join(timeout=2)
-        camera.thread.join(timeout=2)
-        camera.capture.release()
+        if not args.stdin:
+            camera.thread.join(timeout=2)
+            camera.capture.release()
     return status
 
 

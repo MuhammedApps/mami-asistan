@@ -1,0 +1,30 @@
+import 'package:flutter/foundation.dart';
+
+enum CameraMode {
+  normal('Normal', null),
+  xray('Röntgen', 'xray'),
+  effect('Efekt', 'effect'),
+  book('Kitap', 'book');
+
+  const CameraMode(this.label, this.helper);
+  final String label;
+
+  /// Yardımcı programdaki kip adı; null ise görüntü işlenmeden gösterilir.
+  final String? helper;
+}
+
+/// Kamera penceresinin düğmelerle ya da sesle değiştirilen durumu.
+class CameraControl extends ChangeNotifier {
+  CameraMode mode = CameraMode.normal;
+
+  /// Görüntü eşleşmiş telefondan mı geliyor?
+  bool phone = false;
+  bool full = false;
+
+  void set({CameraMode? mode, bool? phone, bool? full}) {
+    this.mode = mode ?? this.mode;
+    this.phone = phone ?? this.phone;
+    this.full = full ?? this.full;
+    notifyListeners();
+  }
+}
