@@ -37,7 +37,7 @@ class ChatMessage {
   final Role role;
   String text;
   final DateTime time;
-  final Attachment? attachment;
+  Attachment? attachment;
   List<Source> sources;
 
   /// Hata/bilgi mesajları modele geri gönderilmez.

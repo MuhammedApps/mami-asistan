@@ -47,6 +47,18 @@ class LinkScreen extends StatelessWidget {
               icon: const Icon(Icons.qr_code),
               label: const Text('Eşleştirmeyi aç'))
         else ...[
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Telefondan kilit açma'),
+              subtitle: const Text(
+                  'Eşleşen telefon parmak iziyle bu bilgisayarın kilidini '
+                  'açabilir. Telefonunuz ve QR kodu başkasının eline geçmesin.'),
+              value: app.settings.allowUnlock,
+              onChanged: (v) {
+                app.settings.allowUnlock = v;
+                app.settings.save();
+                app.refresh();
+              }),
           const Text('Telefonda MAMI > Cihaz Eşleştirme > QR kodu tara'),
           const SizedBox(height: 8),
           Center(child: QrView(link.code!)),

@@ -35,6 +35,9 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
 
 /** Cihaz işlemleri. Kullanıcı onayı Dart tarafında alınır. */
 class MainActivity : FlutterActivity() {
@@ -45,6 +48,40 @@ class MainActivity : FlutterActivity() {
         "contacts" to Manifest.permission.READ_CONTACTS,
     )
     private var pendingPermissions: MethodChannel.Result? = null
+
+    /** Parmak izi sorar; yalnızca başarılı okumada true döner. */
+    private fun authenticate(result: MethodChannel.Result) {
+        var answered = false
+        fun answer(block: () -> Unit) {
+            if (!answered) {
+                answered = true
+                block()
+            }
+        }
+        try {
+            BiometricPrompt.Builder(this)
+                .setTitle("Bilgisayarın kilidini aç")
+                .setSubtitle("Parmak izinizi okutun")
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButton("Vazgeç", mainExecutor) { _, _ -> answer { result.success(false) } }
+                .build()
+                .authenticate(
+                    CancellationSignal(),
+                    mainExecutor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+                            answer { result.success(true) }
+                        }
+
+                        override fun onAuthenticationError(code: Int, message: CharSequence) {
+                            answer { result.error("biometric", message.toString(), null) }
+                        }
+                    },
+                )
+        } catch (e: Exception) {
+            answer { result.error("biometric", e.message, null) }
+        }
+    }
 
     private fun permissionStatus(): Map<String, Boolean> =
         permissions.mapValues { checkSelfPermission(it.value) == PackageManager.PERMISSION_GRANTED }
@@ -189,6 +226,9 @@ class MainActivity : FlutterActivity() {
                 }
             },
         )
+        MethodChannel(messenger, "mami/biometric").setMethodCallHandler { call, result ->
+            if (call.method == "auth") authenticate(result) else result.notImplemented()
+        }
         MethodChannel(messenger, "mami/wake").setMethodCallHandler { call, result ->
             val service = Intent(this, WakeService::class.java)
             try {

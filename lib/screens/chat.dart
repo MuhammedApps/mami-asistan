@@ -1,3 +1,5 @@
+import 'dart:io';
+
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +12,9 @@ import '../theme.dart';
 import '../widgets/markdown.dart';
 import '../widgets/background.dart';
 import '../widgets/key_link.dart';
+import '../widgets/live_preview.dart';
 import '../widgets/orb.dart';
+import '../widgets/portrait.dart';
 
 /// Ana ekran: küre, durum, düğmeler ve sohbet.
 class ChatScreen extends StatelessWidget {
@@ -26,12 +30,37 @@ class ChatScreen extends StatelessWidget {
         final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
         final tight = box.maxHeight < 420 || keyboardOpen;
         // Küreye dokunmak mikrofonu açar, tekrar dokunmak kaydı bitirir.
-        final orb = GestureDetector(
+        final globe = GestureDetector(
             key: const Key('kure'),
             behavior: HitTestBehavior.opaque,
             onTap: app.toggleMic,
             child: Orb(
                 state: app.controller.state, level: app.settings.animation));
+        final portrait = app.settings.portrait;
+        final preview = app.live &&
+            app.view == LiveView.camera &&
+            Platform.isAndroid;
+        final orb = portrait.isEmpty && !preview
+            ? globe
+            : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (portrait.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 190),
+                      child: Portrait(
+                          key: ValueKey(portrait),
+                          load: () => app.captures.read(portrait),
+                          state: app.controller.state),
+                    ),
+                  ),
+                Expanded(child: globe),
+                if (preview)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: LivePreview(app.camera),
+                  ),
+              ]);
         final showInput =
             !compact || app.showInput || messages.isNotEmpty || app.pending != null;
         return Column(children: [
@@ -66,6 +95,8 @@ class ChatScreen extends StatelessWidget {
                   style: TextStyle(color: MamiColors.muted)),
             ),
           const SizedBox(height: 10),
+          const _Modes(),
+          const SizedBox(height: 8),
           const ControlButtons(),
           const SizedBox(height: 10),
           if (showInput) const InputBar(),
@@ -153,6 +184,34 @@ class _StatusPill extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+class _Modes extends StatelessWidget {
+  const _Modes();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    Widget chip(IconData icon, String label, bool on, ValueChanged<bool> set) =>
+        FilterChip(
+            avatar: Icon(icon, size: 16),
+            label: Text(label),
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            selected: on,
+            onSelected: set);
+    return Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+      chip(Icons.graphic_eq, 'Canlı sohbet', app.live, app.setLive),
+      chip(Icons.edit_note, 'Yazma', app.writing, app.setWriting),
+      if (app.live) ...[
+        chip(Icons.videocam_outlined, 'Görüntülü', app.view == LiveView.camera,
+            (on) => app.setView(on ? LiveView.camera : LiveView.none)),
+        chip(Icons.screen_share_outlined, 'Ekranım',
+            app.view == LiveView.screen,
+            (on) => app.setView(on ? LiveView.screen : LiveView.none)),
+      ],
+    ]);
   }
 }
 

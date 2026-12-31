@@ -62,6 +62,15 @@ class Settings {
   /// Kamera penceresinin seçilen boyutu; 0: otomatik.
   double cameraSize = 0;
 
+  /// Kürenin yanındaki portre: cihazdaki görsel ('' ise kapalı).
+  String portrait = '';
+
+  /// Bilgisayarda: telefonun parmak iziyle kilit açmasına izin.
+  bool allowUnlock = false;
+
+  /// Uyandırma sözcüğünün tanıyıcıda duyulan biçimleri.
+  List<String> wakeAliases = [];
+
   Future<void> load() async {
     final f = file;
     if (f == null || !await f.exists()) return;
@@ -104,6 +113,9 @@ class Settings {
       strongAnswers = (j['speedVersion'] as num? ?? 0) >= 2 &&
           (j['strongAnswers'] as bool? ?? false);
       cameraSize = (j['cameraSize'] as num? ?? 0).toDouble();
+      portrait = j['portrait'] as String? ?? '';
+      allowUnlock = j['allowUnlock'] as bool? ?? false;
+      wakeAliases = [for (final a in j['wakeAliases'] as List? ?? const []) '$a'];
     } catch (_) {}
   }
 
@@ -139,6 +151,9 @@ class Settings {
       'briefedOn': briefedOn,
       'strongAnswers': strongAnswers,
       'cameraSize': cameraSize,
+      'portrait': portrait,
+      'allowUnlock': allowUnlock,
+      'wakeAliases': wakeAliases,
     }));
   }
 }

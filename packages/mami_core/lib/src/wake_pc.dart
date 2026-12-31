@@ -1,6 +1,7 @@
 /// Kapalı ya da uyuyan bilgisayarı yerel ağdan uyandırma (Wake-on-LAN).
 library;
 
+import 'voice_commands.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -83,3 +84,13 @@ bool isPowerOnRequest(String text) => RegExp(
         .toLowerCase()
         .replaceAll(RegExp(r'[?.!,]+$'), '')
         .trim());
+
+/// "kilidi aç", "bilgisayarın kilit ekranını aç".
+bool isUnlockRequest(String text) => RegExp(
+        r'^(bilgisayar(in|da)? )?(kilidi|kilidini|kilit ekranini) ac$')
+    .hasMatch(normalizeSpeech(text));
+
+/// "bilgisayarı kilitle".
+bool isLockRequest(String text) =>
+    RegExp(r'^(bilgisayari|bilgisayar|bilgisayarda ekrani) kilitle$')
+        .hasMatch(normalizeSpeech(text));

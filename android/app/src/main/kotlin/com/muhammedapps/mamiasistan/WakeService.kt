@@ -199,8 +199,14 @@ class WakeService : Service(), RecognitionListener {
 
     /** Uyandırma sözcüğü geçiyor mu (asıl süzme Dart tarafındadır). */
     private fun calls(text: String): Boolean {
-        val words = listOf(word.lowercase(Locale.forLanguageTag("tr-TR")).trim()) +
-            if (word == "hey mami") listOf("hey mama", "hey hami", "hey hamit") else emptyList()
+        // "sözcük|öğretilen biçim|…"
+        val said = word.lowercase(Locale.forLanguageTag("tr-TR")).split('|').map { it.trim() }
+        val words = said +
+            if (said.first() == "hey mami") {
+                listOf("hey mama", "hey hami", "hey hamit", "hey mani", "hey mali")
+            } else {
+                emptyList()
+            }
         return words.any { " $text ".contains(" $it ") }
     }
 

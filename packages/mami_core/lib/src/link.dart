@@ -376,7 +376,9 @@ class LinkHost {
       {required this.onItem,
       required this.onSynced,
       this.keys,
-      this.onFrame});
+      this.onFrame,
+      this.onScreen,
+      this.canUnlock});
   final Stores stores;
   final KeySync? keys;
 
@@ -387,12 +389,45 @@ class LinkHost {
   final void Function(Map<String, dynamic> item) onItem;
   final Future<void> Function() onSynced;
 
+  /// Ekranı kilitler (true) ya da kilidi açar.
+  final Future<String> Function(bool lock)? onScreen;
+  final bool Function()? canUnlock;
+  String? _challenge;
+  DateTime _challengeAt = DateTime(0);
+
+  /// Kilit açma iki adımdır: tek kullanımlık soru, ardından yanıtı. Böylece
+  /// eski bir istek yeniden gönderilerek kilit açılamaz.
+  Future<Map<String, Object?>> _screen(String value) async {
+    final act = onScreen;
+    if (act == null) return {'result': 'Bu cihazda desteklenmiyor.'};
+    if (value == 'lock') return {'result': await act(true)};
+    if (!(canUnlock?.call() ?? false)) {
+      return {
+        'result': 'Bilgisayarda Cihaz Eşleştirme bölümünden "Telefondan kilit '
+            'açma" ayarını açın.'
+      };
+    }
+    if (value == 'ask') {
+      _challenge = PairingInfo.newKey();
+      _challengeAt = DateTime.now();
+      return {'challenge': _challenge};
+    }
+    final valid = value == _challenge &&
+        DateTime.now().difference(_challengeAt) < const Duration(seconds: 90);
+    _challenge = null;
+    return {
+      'result': valid ? await act(false) : 'Süre doldu; yeniden deneyin.'
+    };
+  }
+
   /// Telefona gönderilmeyi bekleyenler (bir sonraki eşitlemede iletilir).
   final outbox = <Map<String, Object?>>[];
   DateTime? lastSeen;
 
   Future<Map<String, Object?>> handle(Map<String, dynamic> request) async {
     lastSeen = DateTime.now();
+    final screen = request['screen'];
+    if (screen is String) return _screen(screen);
     final frame = request['frame'];
     if (frame is String) {
       final accepted = onFrame?.call(base64Decode(frame)) ?? false;

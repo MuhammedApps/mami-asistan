@@ -72,6 +72,12 @@ class AssistantController {
   /// Uygulama bilgisayarın kendisinde çalışıyorsa "bilgisayarda …" burada yapılır.
   bool isPc = false;
 
+  /// Bilgisayarda: cümleyi eşleşmiş telefonda yaptırır.
+  Future<String> Function(String text)? toPhone;
+
+  /// Telefonda: eşleşmiş bilgisayarın ekranını kilitler.
+  Future<String> Function()? lockPc;
+
   /// Kamera penceresini yönetir (yalnızca bilgisayarda dolu).
   String Function(CameraAsk ask)? camera;
 
@@ -149,7 +155,9 @@ class AssistantController {
   }
 
   Future<void> send(String text,
-      {Attachment? attachment, bool speak = false}) async {
+      {Attachment? attachment,
+      bool speak = false,
+      Future<Attachment?> Function()? view}) async {
     text = text.trim();
     if (text.isEmpty && attachment == null) return;
     stop();
@@ -199,16 +207,25 @@ class AssistantController {
     }
 
     try {
-      final forwarded = attachment != null
-          ? null
-          : wakePc != null && isPowerOnRequest(text)
-              ? wakePc!()
-              : remoteVoice?.call(text);
+      final said = fixTurkish(text);
+      final Future<String>? forwarded;
+      if (attachment != null) {
+        forwarded = null;
+      } else if (toPhone != null && _forPhone(said) != null) {
+        forwarded = toPhone!(_forPhone(said)!);
+      } else if (wakePc != null &&
+          (isPowerOnRequest(said) || isUnlockRequest(said))) {
+        forwarded = wakePc!();
+      } else if (lockPc != null && isLockRequest(said)) {
+        forwarded = lockPc!();
+      } else {
+        forwarded = remoteVoice?.call(said);
+      }
       final ask = attachment == null && forwarded == null && camera != null
-          ? parseCameraAsk(text)
+          ? parseCameraAsk(said)
           : null;
       final command = attachment == null && forwarded == null && ask == null
-          ? parseCommand(text, now())
+          ? parseCommand(said, now())
           : null;
       if (forwarded != null || ask != null || command != null) {
         reply.text = forwarded != null
@@ -220,8 +237,15 @@ class AssistantController {
         if (generation != _generation) return;
         chat.messages.add(reply);
       } else {
+        // Canlı görüntü yalnızca soru modele giderken alınır.
+        final question = chat.messages.last;
+        if (view != null) question.attachment = await view();
         chat.messages.add(reply);
-        await _askGemini(chat, reply, generation, sayFinished);
+        try {
+          await _askGemini(chat, reply, generation, sayFinished);
+        } finally {
+          if (view != null) question.attachment = null;
+        }
         if (generation != _generation) return;
         warning = null;
       }
@@ -250,6 +274,19 @@ class AssistantController {
     }
     await voice;
     if (generation == _generation) setState(AssistantState.idle);
+  }
+
+  /// Bilgisayardayken telefonda yapılması gereken cümle; değilse null.
+  String? _forPhone(String said) {
+    final prefixed = stripPhonePrefix(said);
+    if (prefixed != null) return prefixed;
+    final command = parseCommand(said, now());
+    return command is DeviceCommand &&
+            !device.supported.contains(command.action.type) &&
+            const {ActionType.dial, ActionType.sms, ActionType.torch}
+                .contains(command.action.type)
+        ? said
+        : null;
   }
 
   void _fail(Conversation chat, ChatMessage reply, String message) {

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 
 enum CameraMode {
@@ -20,6 +22,9 @@ class CameraControl extends ChangeNotifier {
   /// Görüntü eşleşmiş telefondan mı geliyor?
   bool phone = false;
   bool full = false;
+
+  /// Açık kameradan o anki kareyi verir (canlı sohbet).
+  Future<Uint8List?> Function()? grab;
 
   void set({CameraMode? mode, bool? phone, bool? full}) {
     this.mode = mode ?? this.mode;

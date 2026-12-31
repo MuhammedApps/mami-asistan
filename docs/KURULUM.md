@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.14.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.15.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -127,6 +127,28 @@ Tailscale ayrı bir hizmettir; iki cihazda da açık olmalıdır.
 - Telefon bilgisayarla aynı yerel ağda olmalıdır; Tailscale üzerinden çalışmaz.
 - QR kodu bu sürümle yeniden taranmalıdır.
 - Her donanım desteklemez, özellikle Wi-Fi'da ve tamamen kapalı dizüstülerde.
+
+### Parmak iziyle kilit açma
+
+1. Bilgisayarda Cihaz Eşleştirme > **Telefondan kilit açma**'yı açın.
+2. Telefonda `bilgisayarı aç` veya `kilidi aç` deyip parmak izinizi okutun.
+   `bilgisayarı kilitle` ekranı kilitler.
+3. Bilgisayar uyumamalı ve MAMI açık olmalı (KDE: Güç Yönetimi'nde
+   otomatik uykuyu kapatın). İlk giriş ekranında çalışmaz.
+
+Parmak izi denetimi telefondaki uygulamadadır; eşleştirme anahtarını ele
+geçiren biri bunu atlayabilir. QR kodunu paylaşmayın.
+
+### Canlı sohbet, görüntü ve portre
+
+- **Canlı sohbet** siz kapatana kadar dinler. **Görüntülü** kamerayı,
+  **Ekranım** (yalnız bilgisayar) ekranı her soruyla birlikte modele gönderir;
+  kareler Google'a gider ve saklanmaz.
+- **Yazma** kipinde yanıtlar okunur.
+- Ayarlar > Portre'den görsel seçin.
+- "Hey Mami" algılanmıyorsa Ayarlar > **Sesimle öğret**.
+- Bilgisayarda `telefonda whatsapp aç` ya da `annemi ara` telefona gider
+  (telefonda MAMI açık olmalı).
 
 ### Sesle bilgisayarı yönetme
 1. Bilgisayarda Cihaz Eşleştirme > **Komut ekle**: cümle `müziği durdur`,

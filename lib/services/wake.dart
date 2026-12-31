@@ -51,7 +51,7 @@ class WakeListener {
         error = 'Bu derlemede Türkçe dinleme modeli yok.';
         return false;
       }
-      await engine.start(detector.word);
+      await engine.start([detector.word, ...detector.aliases].join('|'));
       return true;
     } catch (e) {
       error = '$e';

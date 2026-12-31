@@ -65,6 +65,7 @@ class _CameraPanelState extends State<CameraPanel> {
     _phone = control.phone;
     if (app.settings.cameraSize > 0) _side = app.settings.cameraSize;
     control.addListener(_controlChanged);
+    control.grab = () async => _frame.value;
     app.link?.remoteFrame.addListener(_phoneFrame);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => cameraActive.value = true);
@@ -240,6 +241,7 @@ class _CameraPanelState extends State<CameraPanel> {
   void dispose() {
     _run++;
     control.removeListener(_controlChanged);
+    control.grab = null;
     app.link?.remoteFrame.removeListener(_phoneFrame);
     _process?.kill();
     _frame.dispose();

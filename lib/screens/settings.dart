@@ -381,6 +381,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }),
         ],
       ]),
+      block('PORTRE', [
+        Text(
+            'Kürenin yanında gösterilir. Görsel cihazınızda şifreli kalır. '
+            '6 kareli (3×2) görsel seçerseniz konuşurken canlanır.',
+            style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+        Wrap(spacing: 8, children: [
+          OutlinedButton(
+              onPressed: app.pickPortrait, child: const Text('Görsel seç')),
+          if (s.portrait.isNotEmpty)
+            TextButton(
+                onPressed: app.removePortrait, child: const Text('Kaldır')),
+        ]),
+      ]),
       if (app.wake != null)
         block('UYANDIRMA SÖZCÜĞÜ', [
           SwitchListTile(
@@ -401,6 +414,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _change(app, (s) => s.wakeWord = v.trim());
                 app.wake!.detector.word = v.trim();
               }),
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(
+                icon: const Icon(Icons.record_voice_over),
+                label: const Text('Sesimle öğret'),
+                onPressed: () => _teachWake(context, app)),
+            if (s.wakeAliases.isNotEmpty)
+              TextButton(
+                  onPressed: () {
+                    _change(app, (s) => s.wakeAliases = []);
+                    app.applyWake();
+                  },
+                  child: const Text('Öğretilenleri sil')),
+          ]),
+          if (s.wakeAliases.isNotEmpty)
+            Text('Öğretilen: ${s.wakeAliases.join(', ')}',
+                style: TextStyle(color: MamiColors.muted, fontSize: 12)),
           Text(
               'Açıkken mikrofon sürekli çalışır, bildirim görünür ve pil '
               'tüketimi artar. Ses bu aşamada cihazdan çıkmaz. Uygulamayı son '
@@ -521,4 +550,30 @@ await app.controller.clearHistory();
       ]),
     ]);
   }
+}
+
+/// Kullanıcı sözcüğü üç kez söyler; tanıyıcının duyduğu biçimler saklanır.
+Future<void> _teachWake(BuildContext context, AppState app) async {
+  final wake = app.wake!;
+  final heard = <String>{};
+  for (var i = 1; i <= 3; i++) {
+    app.toast('$i/3: "${app.settings.wakeWord}" deyin…');
+    try {
+      final text = normalizeSpeech(await wake.dictate());
+      // Çok kısa ya da uzun sözler yanlışlıkla uyandırır.
+      if (text.length >= 4 && text.split(' ').length <= 3) heard.add(text);
+    } catch (e) {
+      app.toast('$e');
+      return;
+    }
+  }
+  if (heard.isEmpty) {
+    app.toast('Anlaşılır bir şey duyulmadı; mikrofona yakın söyleyin.');
+    return;
+  }
+  app.settings.wakeAliases = heard.toList();
+  await app.settings.save();
+  await app.applyWake();
+  app.refresh();
+  app.toast('Öğrenildi: ${heard.join(', ')}');
 }

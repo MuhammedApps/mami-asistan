@@ -41,6 +41,9 @@ Map<String, String> screenOptions(List<Monitor> monitors) => {
     };
 
 /// Arayüzün tek durum nesnesi. Servisler dışarıdan verilir (test edilebilir).
+/// Canlı sohbette modele gösterilen görüntü.
+enum LiveView { none, camera, screen }
+
 class AppState extends ChangeNotifier {
   AppState({
     required this.controller,
@@ -151,7 +154,8 @@ class AppState extends ChangeNotifier {
   /// Sürekli sohbet: sesli yanıttan sonra bir cümle daha beklenir. Sessizlik,
   /// "bu kadar" ya da durdurma sohbeti bitirir.
   Future<void> _continue(String said) async {
-    if (!settings.continuous ||
+    if (live ||
+        !settings.continuous ||
         !settings.speakReplies ||
         _interrupted ||
         micActive ||
@@ -249,6 +253,7 @@ class AppState extends ChangeNotifier {
         ? (await permissionStatus())['microphone'] == true
         : settings.permissionsAsked && settings.allowMic;
     if (settings.wakeEnabled && allowed) {
+      w.detector.aliases = settings.wakeAliases;
       await w.start(settings.wakeWord);
     } else {
       await w.stop();
@@ -275,6 +280,14 @@ class AppState extends ChangeNotifier {
   bool micActive = false;
   bool showInput = false;
   bool cameraPanel = false;
+
+  /// Canlı sohbet: konuş, yanıtı dinle, yine konuş.
+  bool live = false;
+
+  /// Yazma modu: yazılan her komutun yanıtı okunur.
+  bool writing = false;
+  LiveView view = LiveView.none;
+  int _liveRun = 0;
   final camera = CameraControl();
   final _timers = <Timer>[];
 
@@ -371,21 +384,123 @@ class AppState extends ChangeNotifier {
     pending = null;
     section = Section.chat;
     notifyListeners();
+    Attachment? shot;
     await controller.send(text,
-        attachment: attachment, speak: settings.speakReplies);
+        attachment: attachment,
+        speak: settings.speakReplies || writing || live,
+        view: live && view != LiveView.none
+            ? () async => shot = await _grab()
+            : null);
+    // Canlı görüntüler saklanmaz.
+    if (shot != null) await captures.delete(shot!);
     final warning = controller.warning;
     if (warning != null) toast(warning);
   }
 
-  Future<void> toggleMic() async {
+  Future<Attachment?> _grab() async {
+    try {
+      if (view == LiveView.screen) {
+        final target = settings.screenTarget;
+        return await captures.screenshot(
+            target: target.isEmpty || target == 'region' ? 'all' : target,
+            delay: Duration.zero);
+      }
+      final bytes = await camera.grab?.call();
+      if (bytes == null) {
+        toast('Kamera henüz hazır değil.');
+        return null;
+      }
+      return await captures.saveBytes('canli.jpg', bytes);
+    } catch (e) {
+      toast('$e');
+      return null;
+    }
+  }
+
+  void setLive(bool value) {
+    if (value == live) return;
+    if (value) {
+      live = true;
+      writing = false;
+      showInput = false;
+      section = Section.chat;
+      notifyListeners();
+      unawaited(_liveLoop(++_liveRun));
+    } else {
+      unawaited(stopAll());
+    }
+  }
+
+  Future<void> _liveLoop(int run) async {
+    var silent = 0;
+    while (live && run == _liveRun) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      final hidden =
+          Platform.isAndroid && state != AppLifecycleState.resumed;
+      if (hidden || micActive || controller.state != AssistantState.idle) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        continue;
+      }
+      silent = await toggleMic() ? 0 : silent + 1;
+      if (silent >= 12) {
+        toast('Ses gelmediği için canlı sohbet kapatıldı.');
+        setLive(false);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
+  void setWriting(bool value) {
+    if (value && live) setLive(false);
+    writing = value;
+    showInput = value;
+    notifyListeners();
+    if (value) openKeyboard();
+  }
+
+  /// Canlı sohbette kamerayı ya da ekranı gösterir.
+  void setView(LiveView value) {
+    if (value == LiveView.screen) {
+      if (!Platform.isLinux) {
+        toast('Canlı ekran paylaşımı şimdilik yalnız bilgisayarda. Telefonda '
+            'ataç düğmesiyle ekran görüntüsü ekleyebilirsiniz.');
+        return;
+      }
+      if (!settings.allowScreen) {
+        toast('Ekran izni kapalı (Ayarlar > İzinler).');
+        return;
+      }
+    }
+    if (value == LiveView.camera &&
+        !Platform.isAndroid &&
+        !settings.allowCamera) {
+      toast('Kamera izni kapalı (Ayarlar > İzinler).');
+      return;
+    }
+    if (!Platform.isAndroid) {
+      if (value == LiveView.camera) {
+        camera.set(mode: CameraMode.normal, phone: false);
+        cameraPanel = true;
+      } else if (view == LiveView.camera) {
+        closeCamera();
+      }
+    }
+    view = value;
+    setLive(true);
+    notifyListeners();
+  }
+
+  /// true: bir şey duyuldu.
+  Future<bool> toggleMic() async {
     if (micActive) {
       await voice.finish();
-      return;
+      return false;
     }
     controller.stop();
     if (!Platform.isAndroid && !settings.allowMic) {
       toast('Mikrofon izni kapalı (Ayarlar > İzinler).');
-      return;
+      live = false;
+      return false;
     }
     section = Section.chat;
     micActive = true;
@@ -410,13 +525,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (!stopped && heard.trim().isNotEmpty) {
       _interrupted = false;
+      if (live && endsConversation(heard)) {
+        setLive(false);
+        return true;
+      }
       await send(heard);
       await _continue(heard);
+      return true;
     }
+    return false;
   }
 
   Future<void> stopAll() async {
     _interrupted = true;
+    if (live) {
+      live = false;
+      if (view == LiveView.camera && !Platform.isAndroid) closeCamera();
+      view = LiveView.none;
+      notifyListeners();
+    }
     controller.stop();
     if (micActive) await voice.cancel();
   }
@@ -435,6 +562,25 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> attachFile() => _attach(captures.pickFile);
+
+  Future<void> pickPortrait() async {
+    try {
+      final a = await captures
+          .pickFile(extensions: ['png', 'jpg', 'jpeg', 'webp']);
+      if (a == null) return;
+      settings.portrait = a.path;
+      await settings.save();
+      notifyListeners();
+    } catch (e) {
+      toast('$e');
+    }
+  }
+
+  Future<void> removePortrait() async {
+    settings.portrait = '';
+    await settings.save();
+    notifyListeners();
+  }
   /// Telefonda tam ekran kamera; bilgisayarda küçük kare pencere.
   Future<void> takePhoto() async {
     if (!Platform.isAndroid) {

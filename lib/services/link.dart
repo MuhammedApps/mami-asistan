@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:mami_core/mami_core.dart';
 
 import 'capture.dart';
@@ -134,6 +135,8 @@ class LinkService extends ChangeNotifier {
       final host = LinkHost(controller.stores,
           keys: keys,
           onFrame: _onFrame,
+          onScreen: screen,
+          canUnlock: () => settings.allowUnlock,
           onItem: (i) => unawaited(_receive(i)),
           onSynced: () async => controller.historyChanged());
       final server = LinkServer(key, (r) async {
@@ -144,6 +147,10 @@ class LinkService extends ChangeNotifier {
       await server.start();
       _host = host;
       _server = server;
+      controller.toPhone = (text) async {
+        host.outbox.add({'type': 'command', 'value': text});
+        return 'Telefona gönderdim: $text. Telefonda MAMI açık olmalı.';
+      };
       code = PairingInfo(addresses, server.port, key,
               macs: await localMacs())
           .encode();
@@ -160,6 +167,7 @@ class LinkService extends ChangeNotifier {
     await _server?.stop();
     _server = null;
     _host = null;
+    controller.toPhone = null;
     code = null;
     if (!remember) {
       settings.linkEnabled = false;
@@ -196,15 +204,13 @@ class LinkService extends ChangeNotifier {
       _guest = LinkGuest(controller.stores, client, baseFile, keys: keys);
       await secret.write(text.trim());
       controller.remote = sendAction;
-      controller.wakePc = () async {
-        if (info.macs.isEmpty) {
-          return 'Uyandırma için bilgisayardaki QR kodu yeniden okutun.';
+      controller.wakePc = _unlockPc;
+      controller.lockPc = () async {
+        try {
+          return '${(await client.call({'screen': 'lock'}))['result']}';
+        } on LinkException catch (e) {
+          return e.message;
         }
-        final sent = await sendWake(info.macs, info.hosts);
-        return sent == 0
-            ? 'Uyandırma sinyali gönderilemedi. Aynı ağa bağlı olun.'
-            : 'Bilgisayara uyandırma sinyali gönderdim. Açılmazsa '
-                'bilgisayarda Wake-on-LAN ayarı, kablolu ağ ve aynı ağ gerekir.';
       };
       controller.remoteVoice = (text) {
         final forPc = routeToPc(text, pcCommands);
@@ -220,12 +226,70 @@ class LinkService extends ChangeNotifier {
     }
   }
 
+  static const _biometric = MethodChannel('mami/biometric');
+
+  /// Bilgisayar açıksa parmak iziyle kilidini açar, değilse uyandırmayı dener.
+  Future<String> _unlockPc() async {
+    final client = _frameClient;
+    if (client == null) return 'Eşleşmiş bir bilgisayar yok.';
+    final Map<String, dynamic> first;
+    try {
+      first = await client.call({'screen': 'ask'});
+    } on LinkException catch (e) {
+      final info = client.info;
+      final sent =
+          info.macs.isEmpty ? 0 : await sendWake(info.macs, info.hosts);
+      return sent == 0
+          ? e.message
+          : '${e.message} Uyandırma sinyali gönderdim.';
+    }
+    final challenge = first['challenge'];
+    if (challenge is! String) return '${first['result']}';
+    try {
+      final ok = await _biometric.invokeMethod<bool>('auth') ?? false;
+      if (!ok) return 'Parmak izi onaylanmadı; kilit açılmadı.';
+    } on PlatformException catch (e) {
+      return 'Parmak izi kullanılamadı: ${e.message}';
+    }
+    try {
+      return '${(await client.call({'screen': challenge}))['result']}';
+    } on LinkException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Bilgisayarda oturumun ekranını kilitler ya da kilidini açar.
+  static Future<String> screen(bool lock) async {
+    try {
+      final uid = '${(await Process.run('id', ['-u'])).stdout}'.trim();
+      final session = '${(await Process.run('loginctl', [
+        'show-user', uid, '-p', 'Display', '--value' //
+      ])).stdout}'
+          .trim();
+      if (session.isEmpty) return 'Masaüstü oturumu bulunamadı.';
+      final result = await Process.run(
+          'loginctl', [lock ? 'lock-session' : 'unlock-session', session]);
+      if (result.exitCode != 0) return 'Ekran komutu başarısız oldu.';
+      if (!lock) {
+        try {
+          await Process.run('kscreen-doctor', ['--dpms', 'on']);
+        } on ProcessException {
+          // KDE dışı masaüstü: ekran tuşa basınca açılır.
+        }
+      }
+      return lock ? 'Bilgisayar kilitlendi.' : 'Bilgisayarın kilidini açtım.';
+    } on ProcessException {
+      return 'loginctl bulunamadı.';
+    }
+  }
+
   Future<void> unpair() async {
     _timer?.cancel();
     _guest = null;
     _frameClient = null;
     controller.remote = null;
     controller.wakePc = null;
+    controller.lockPc = null;
     controller.remoteVoice = null;
     connected = false;
     error = null;
@@ -337,6 +401,8 @@ class LinkService extends ChangeNotifier {
               .then(onMessage));
         case 'camera':
           if (!isHost) onCameraRequest();
+        case 'command':
+          if (!isHost) unawaited(_phoneCommand('${item['value']}'));
         case 'voice':
           if (isHost) unawaited(_voiceCommand('${item['value']}'));
         case 'reply':
@@ -346,6 +412,17 @@ class LinkService extends ChangeNotifier {
       onMessage('$e');
     }
     notifyListeners();
+  }
+
+  /// Bilgisayardan istenen telefon işi: yalnızca tanınan cihaz komutları.
+  Future<void> _phoneCommand(String text) async {
+    final command = parseCommand(text, controller.now());
+    final reply = command is DeviceCommand
+        ? await controller.performAction(command.action,
+            confirmed: command.action.type.direct)
+        : 'Telefonda bu komut anlaşılamadı: $text';
+    onMessage('Bilgisayardan: $text\n$reply');
+    await _send({'type': 'text', 'value': 'Telefon: $reply'});
   }
 
   /// Telefonda söylenen komutu bilgisayarda yürütür ve sonucu geri yollar.
@@ -366,11 +443,12 @@ class LinkService extends ChangeNotifier {
     }
     final custom = matchCommand(text, controller.stores.commands.items);
     if (custom != null) return runShell(custom);
-    final ask = parseCameraAsk(text);
+    final said = fixTurkish(text);
+    final ask = parseCameraAsk(said);
     if (ask != null && controller.camera != null) {
       return controller.camera!(ask);
     }
-    final command = parseCommand(text, controller.now());
+    final command = parseCommand(said, controller.now());
     if (command is DeviceCommand) {
       return controller.performAction(command.action,
           confirmed: command.action.type.direct);

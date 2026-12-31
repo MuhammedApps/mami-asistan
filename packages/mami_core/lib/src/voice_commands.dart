@@ -48,6 +48,10 @@ class WakeDetector {
       : _now = clock ?? DateTime.now;
 
   String word;
+
+  /// Kullanıcının sesiyle öğretilen biçimler: tanıyıcı "hey mami"yi nasıl
+  /// duyuyorsa.
+  List<String> aliases = const [];
   final DateTime Function() _now;
   static const window = Duration(seconds: 8);
   DateTime? _armedUntil;
@@ -87,6 +91,15 @@ class WakeDetector {
         (wanted.length >= 4 && editDistance(heard, wanted) <= 1) ||
         // "hey" tanıyıcıda sık sık "ey" veya "he" olarak çıkar.
         (wanted == 'hey' && (heard == 'ey' || heard == 'he'));
+    for (final alias in aliases) {
+      final a = normalizeSpeech(alias).split(' ');
+      if (a.first.isEmpty) continue;
+      for (var i = 0; i <= 1 && i + a.length <= tokens.length; i++) {
+        if (tokens.sublist(i, i + a.length).join(' ') == a.join(' ')) {
+          return i + a.length;
+        }
+      }
+    }
     // Cümlenin ilk birkaç kelimesinde aranır; ortada geçmesi sayılmaz.
     for (var i = 0; i < tokens.length && i <= 2; i++) {
       if (i + wake.length <= tokens.length) {
@@ -101,7 +114,8 @@ class WakeDetector {
       if (normalizeSpeech(word) == defaultWakeWord &&
           i + 1 < tokens.length &&
           near(tokens[i], 'hey') &&
-          const {'hamit', 'hami', 'mama'}.contains(tokens[i + 1])) {
+          (const {'hamit', 'hami', 'mama', 'mani', 'mali', 'nami'}
+              .contains(tokens[i + 1]))) {
         return i + 2;
       }
       // Varsayılan sözcükte "mami" tek başına da yeterlidir (tam eşleşme).
@@ -240,4 +254,31 @@ CameraAsk? parseCameraAsk(String text) {
     if (entry.value.hasMatch(low)) return entry.key;
   }
   return null;
+}
+
+const _asciiWords = {
+  'ac': 'aç', 'muzik': 'müzik', 'muzigi': 'müziği', 'muziği': 'müziği',
+  'müzigi': 'müziği', 'sarki': 'şarkı', 'sarkiyi': 'şarkıyı',
+  'kamerayi': 'kamerayı', 'bilgisayari': 'bilgisayarı', 'gorev': 'görev',
+  'hatirlat': 'hatırlat', 'ayarlari': 'ayarları', 'rontgen': 'röntgen',
+  'whatsaap': 'whatsapp', 'watsapp': 'whatsapp', //
+};
+
+/// Türkçe harfsiz ya da yanlış yazılan komut sözcüklerini düzeltir.
+/// Yalnızca komut eşleştirmede kullanılır; modele özgün metin gider.
+String fixTurkish(String text) => text
+    .trim()
+    .split(RegExp(r'\s+'))
+    .map((w) => _asciiWords[trLower(w)] ?? w)
+    .join(' ')
+    .replaceFirstMapped(RegExp(r'\banemi( ara)$', caseSensitive: false),
+        (m) => 'annemi${m[1]}');
+
+/// "telefonda …" önekinden sonrası; yoksa null.
+String? stripPhonePrefix(String text) {
+  final m = RegExp(r'^\s*(telefonda|telefondan|telefonumda|telefonumdan)[\s,:]+')
+      .firstMatch(trLower(text));
+  if (m == null) return null;
+  final rest = text.substring(m.end).trim();
+  return rest.isEmpty ? null : rest;
 }
