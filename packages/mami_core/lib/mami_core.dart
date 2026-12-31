@@ -1,7 +1,9 @@
 library;
 
 export 'src/backup.dart';
+export 'src/apps.dart';
 export 'src/controller.dart';
+export 'src/wake_pc.dart';
 export 'src/covers.dart';
 export 'src/desktop.dart';
 export 'src/documents.dart';

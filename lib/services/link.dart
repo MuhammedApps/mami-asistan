@@ -144,7 +144,9 @@ class LinkService extends ChangeNotifier {
       await server.start();
       _host = host;
       _server = server;
-      code = PairingInfo(addresses, server.port, key).encode();
+      code = PairingInfo(addresses, server.port, key,
+              macs: await localMacs())
+          .encode();
       settings.linkEnabled = true;
       await settings.save();
       error = null;
@@ -194,6 +196,16 @@ class LinkService extends ChangeNotifier {
       _guest = LinkGuest(controller.stores, client, baseFile, keys: keys);
       await secret.write(text.trim());
       controller.remote = sendAction;
+      controller.wakePc = () async {
+        if (info.macs.isEmpty) {
+          return 'Uyandırma için bilgisayardaki QR kodu yeniden okutun.';
+        }
+        final sent = await sendWake(info.macs, info.hosts);
+        return sent == 0
+            ? 'Uyandırma sinyali gönderilemedi. Aynı ağa bağlı olun.'
+            : 'Bilgisayara uyandırma sinyali gönderdim. Açılmazsa '
+                'bilgisayarda Wake-on-LAN ayarı, kablolu ağ ve aynı ağ gerekir.';
+      };
       controller.remoteVoice = (text) {
         final forPc = routeToPc(text, pcCommands);
         return forPc == null ? null : sendVoice(forPc);
@@ -213,6 +225,7 @@ class LinkService extends ChangeNotifier {
     _guest = null;
     _frameClient = null;
     controller.remote = null;
+    controller.wakePc = null;
     controller.remoteVoice = null;
     connected = false;
     error = null;

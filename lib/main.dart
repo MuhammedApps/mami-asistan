@@ -83,6 +83,7 @@ Future<AppState> createState(Directory dir) async {
   )
     ..autoRun = (() => settings.autoRun)
     ..readFile = vault.readFile;
+  controller.isPc = !android;
   if (android) controller.notifications = AndroidDevice.notifications;
   final captures =
       CaptureService(Directory('${dir.path}/dosyalar'), vault: vault);

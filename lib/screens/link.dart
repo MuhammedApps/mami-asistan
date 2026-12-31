@@ -23,7 +23,10 @@ class LinkScreen extends StatelessWidget {
     }
     return MamiPage(title: 'Cihaz Eşleştirme', children: [
       Text(
-          'İki cihaz aynı Wi-Fi ağında olmalı. Görevler, hatırlatıcılar, notlar '
+          'Farklı ağlardan bağlanmak için iki cihaza da ücretsiz Tailscale '
+          'kurup aynı hesapla giriş yapın, sonra QR kodu yeniden okutun. '
+          'Tailscale yoksa cihazlar aynı Wi-Fi ağında olmalı. '
+          'Görevler, hatırlatıcılar, notlar '
           've hafıza eşitlenir; metin ve dosya gönderilebilir. Bağlantı '
           'uçtan uca şifrelidir. API anahtarı ve sohbet geçmişi iki cihazda '
           'ortak olur. Eşleşme siz iptal edene kadar sürer.',

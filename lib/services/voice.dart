@@ -78,7 +78,7 @@ class AndroidVoiceInput implements VoiceInput {
       listenOptions: SpeechListenOptions(
         localeId: 'tr_TR',
         listenFor: const Duration(seconds: 60),
-        pauseFor: const Duration(milliseconds: 1500),
+        pauseFor: const Duration(milliseconds: 1000),
       ),
     );
     return done.future.timeout(const Duration(seconds: 70), onTimeout: () {
@@ -122,22 +122,16 @@ class LinuxVoiceInput implements VoiceInput {
     _process = process;
     unawaited(process.stderr.drain<void>());
     final pcm = BytesBuilder();
-    var spoke = false;
-    var silentBytes = 0;
+    final gate = SpeechGate();
     await for (final chunk in process.stdout) {
       pcm.add(chunk);
       final level = rmsLevel(chunk);
       audioLevel.value = level;
-      if (level > 0.18) {
-        spoke = true;
-        silentBytes = 0;
-      } else {
-        silentBytes += chunk.length;
-      }
+      gate.add(level, chunk.length);
       const second = rate * 2;
-      // Konuşmadan sonra 1,1 sn sessizlik, hiç konuşma yoksa 8 sn, en çok 60 sn.
-      if ((spoke && silentBytes > second * 1.1) ||
-          (!spoke && pcm.length > second * 8) ||
+      // Konuşmadan sonra 0,8 sn sessizlik, hiç konuşma yoksa 8 sn, en çok 60 sn.
+      if ((gate.spoke && gate.silentBytes > second * 0.8) ||
+          (!gate.spoke && pcm.length > second * 8) ||
           pcm.length > second * 60) {
         process.kill();
         break;
@@ -149,9 +143,10 @@ class LinuxVoiceInput implements VoiceInput {
     if (pcm.isEmpty) {
       throw VoiceException('Mikrofondan ses alınamadı.');
     }
-    if (!spoke) return '';
+    if (!gate.spoke) return '';
     onPartial?.call('Yazıya dökülüyor…');
-    final text = await transcribe(wavFromPcm(pcm.takeBytes(), rate));
+    final text =
+        await transcribe(wavFromPcm(normalizePcm(pcm.takeBytes()), rate));
     return _cancelled ? '' : text;
   }
 
@@ -163,6 +158,48 @@ class LinuxVoiceInput implements VoiceInput {
     _cancelled = true;
     _process?.kill();
   }
+}
+
+/// Ortam gürültüsüne uyan konuşma algılayıcı: eşik, duyulan en sessiz
+/// düzeye göre belirlenir; kısık mikrofonda da gürültülü odada da çalışır.
+class SpeechGate {
+  double _floor = 0.08;
+  bool spoke = false;
+  int silentBytes = 0;
+
+  double get threshold => (_floor * 2.5 + 0.03).clamp(0.08, 0.24);
+
+  void add(double level, int bytes) {
+    // Taban hemen iner, yavaş yükselir.
+    _floor = level < _floor ? level : _floor + (level - _floor) * 0.01;
+    if (level > threshold) {
+      spoke = true;
+      silentBytes = 0;
+    } else {
+      silentBytes += bytes;
+    }
+  }
+}
+
+/// Kısık kaydı yükseltir (en çok 8 kat); tanıma doğruluğu artar.
+Uint8List normalizePcm(Uint8List pcm) {
+  final n = pcm.length ~/ 2;
+  final data = ByteData.sublistView(pcm);
+  var peak = 0;
+  for (var i = 0; i < n; i++) {
+    final v = data.getInt16(i * 2, Endian.little).abs();
+    if (v > peak) peak = v;
+  }
+  if (peak == 0) return pcm;
+  final gain = (29000 / peak).clamp(1.0, 8.0);
+  final out = ByteData(n * 2);
+  for (var i = 0; i < n; i++) {
+    out.setInt16(
+        i * 2,
+        (data.getInt16(i * 2, Endian.little) * gain).round().clamp(-32768, 32767),
+        Endian.little);
+  }
+  return out.buffer.asUint8List();
 }
 
 double rmsLevel(List<int> bytes) {

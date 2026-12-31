@@ -57,7 +57,7 @@ class Settings {
 
   /// Sesli yanıttan sonra tekrar dinle.
   bool continuous = true;
-  bool strongAnswers = true;
+  bool strongAnswers = false;
 
   /// Kamera penceresinin seçilen boyutu; 0: otomatik.
   double cameraSize = 0;
@@ -100,7 +100,9 @@ class Settings {
       final time = j['briefingTime'] as String? ?? '';
       if (RegExp(r'^\d{2}:\d{2}$').hasMatch(time)) briefingTime = time;
       briefedOn = j['briefedOn'] as String? ?? '';
-      strongAnswers = j['strongAnswers'] as bool? ?? true;
+      // Güçlü model yavaştı; bir kez hızlıya alınır, sonra seçim korunur.
+      strongAnswers = (j['speedVersion'] as num? ?? 0) >= 2 &&
+          (j['strongAnswers'] as bool? ?? false);
       cameraSize = (j['cameraSize'] as num? ?? 0).toDouble();
     } catch (_) {}
   }
@@ -109,7 +111,7 @@ class Settings {
     await file?.writeAsString(jsonEncode({
       'userName': userName,
       'model': model,
-      'speedVersion': 1,
+      'speedVersion': 2,
       'speakReplies': speakReplies,
       'speechRate': speechRate,
       'animation': animation.name,

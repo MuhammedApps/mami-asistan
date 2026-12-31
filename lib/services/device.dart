@@ -63,11 +63,31 @@ class AndroidDevice implements DeviceControl {
     ];
   }
 
+  Future<String> _openApp(String name) async {
+    final apps = await _channel.invokeListMethod<Map>('listApps') ?? const [];
+    Map? best;
+    var score = 0.0;
+    for (final app in apps) {
+      final s = appScore(name, ['${app['label']}'],
+          ['${app['package']}'.split('.').last]);
+      if (s > score) {
+        score = s;
+        best = app;
+      }
+    }
+    if (best == null) return '"$name" adlı uygulama bulunamadı.';
+    return await _channel.invokeMethod<String>(
+            'openPackage', {'value': '${best['package']}'}) ??
+        'Tamam.';
+  }
+
   @override
   Future<String> run(DeviceAction a) async {
     switch (a.type) {
       case ActionType.openUrl:
         return _openUrl(a.value);
+      case ActionType.openApp:
+        return _openApp(a.value);
       case ActionType.openFile:
         return _openFile(a.value);
       case ActionType.copyText:
@@ -194,19 +214,25 @@ class LinuxDevice implements DeviceControl {
         Directory('/usr/local/share/applications'),
         Directory('/usr/share/applications'),
         Directory('/var/lib/flatpak/exports/share/applications'),
+        Directory('${Platform.environment['HOME']}'
+            '/.local/share/flatpak/exports/share/applications'),
+        Directory('/var/lib/snapd/desktop/applications'),
       ];
 }
 
-/// .desktop dosyalarında ada göre arar: önce tam, sonra önek eşleşmesi.
+/// .desktop dosyalarında en iyi eşleşen uygulamanın kimliği.
 Future<String?> findDesktopId(String name, List<Directory> dirs) async {
-  final wanted = trLower(name.trim());
-  if (wanted.isEmpty) return null;
-  String? prefix;
+  String? best;
+  var score = 0.0;
+  final seen = <String>{};
   for (final dir in dirs) {
     if (!await dir.exists()) continue;
     await for (final f in dir.list()) {
       if (f is! File && f is! Link) continue;
       if (!f.path.endsWith('.desktop')) continue;
+      final id = f.uri.pathSegments.last.replaceFirst('.desktop', '');
+      // Kullanıcının kopyası sistemdekinin yerine geçer.
+      if (!seen.add(id)) continue;
       final String content;
       try {
         content = await File(f.path).readAsString(encoding: utf8);
@@ -214,16 +240,30 @@ Future<String?> findDesktopId(String name, List<Directory> dirs) async {
         continue;
       }
       // Yalnızca ana bölüm; "Yeni pencere" gibi eylem adları sayılmaz.
-      final main = content.split(RegExp(r'^\[Desktop Action', multiLine: true)).first;
-      if (RegExp(r'^NoDisplay=true', multiLine: true).hasMatch(main)) continue;
-      final id = f.uri.pathSegments.last.replaceFirst('.desktop', '');
-      for (final m in RegExp(r'^Name(\[tr\])?=(.+)$', multiLine: true)
-          .allMatches(main)) {
-        final n = trLower(m[2]!.trim());
-        if (n == wanted) return id;
-        if (n.startsWith(wanted)) prefix ??= id;
+      final main = content
+          .split(RegExp(r'^\[Desktop Action', multiLine: true))
+          .first;
+      if (RegExp(r'^(NoDisplay|Hidden)=true', multiLine: true)
+          .hasMatch(main)) {
+        continue;
+      }
+      Iterable<String> values(String key) => RegExp(
+              '^$key(?:\\[tr\\])?=(.+)\$',
+              multiLine: true)
+          .allMatches(main)
+          .map((m) => m[1]!.trim());
+      final exec = values('Exec').firstOrNull?.split(' ').first.split('/').last;
+      final s = appScore(name, values('Name'), [
+        ...values('GenericName'),
+        for (final k in values('Keywords')) ...k.split(';'),
+        if (exec != null && exec != 'env' && exec != 'flatpak') exec,
+        id.split('.').last,
+      ]);
+      if (s > score) {
+        score = s;
+        best = id;
       }
     }
   }
-  return prefix;
+  return best;
 }

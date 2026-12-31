@@ -14,6 +14,7 @@ import 'package:cryptography/cryptography.dart';
 import 'history.dart';
 import 'models.dart';
 import 'stores.dart';
+import 'wake_pc.dart';
 
 const linkPort = 47821;
 const _maxBody = 22 * 1024 * 1024;
@@ -28,7 +29,10 @@ class LinkException implements Exception {
 
 /// QR kodun içeriği.
 class PairingInfo {
-  const PairingInfo(this.hosts, this.port, this.key);
+  const PairingInfo(this.hosts, this.port, this.key, {this.macs = const []});
+
+  /// Bilgisayarı uyandırmak için ağ kartı adresleri.
+  final List<String> macs;
   final List<String> hosts;
   final int port;
   final String key; // base64url, 32 bayt
@@ -41,7 +45,12 @@ class PairingInfo {
   String encode() => Uri(
       scheme: 'mami',
       host: 'pair',
-      queryParameters: {'h': hosts.join(','), 'p': '$port', 'k': key}).toString();
+      queryParameters: {
+        'h': hosts.join(','),
+        'p': '$port',
+        'k': key,
+        if (macs.isNotEmpty) 'm': macs.join(','),
+      }).toString();
 
   static PairingInfo parse(String code) {
     const bad = LinkException('Geçersiz eşleştirme kodu.');
@@ -60,7 +69,8 @@ class PairingInfo {
       throw bad;
     }
     if (hosts.isEmpty || port == null || port < 1 || port > 65535) throw bad;
-    return PairingInfo(hosts, port, key);
+    final macs = (q['m'] ?? '').split(',').where(isMac).toList();
+    return PairingInfo(hosts, port, key, macs: macs);
   }
 }
 
@@ -197,7 +207,7 @@ class LinkServer {
 
 class LinkClient {
   LinkClient(this.info,
-      {this.timeout = const Duration(seconds: 5), this.discover});
+      {this.timeout = const Duration(seconds: 3), this.discover});
   final PairingInfo info;
 
   /// Kayıtlı adresler yanıt vermezse (IP değişmişse) aday adresleri bulur.
@@ -220,8 +230,8 @@ class LinkClient {
       reply = await _tryHosts(found, sealed, scanning: true);
     }
     if (reply != null) return reply;
-    throw const LinkException('Bilgisayara ulaşılamadı. İki cihaz aynı ağda, '
-        'bilgisayarda MAMI açık olmalı (güvenlik duvarını da kontrol edin).');
+    throw const LinkException('Bilgisayara ulaşılamadı. Bilgisayarda MAMI açık '
+        'olmalı ve iki cihaz aynı ağda ya da Tailscale bağlı olmalı.');
   }
 
   Future<Map<String, dynamic>?> _tryHosts(
@@ -233,7 +243,7 @@ class LinkClient {
         final request = await client.postUrl(
             Uri(scheme: 'http', host: host, port: info.port, path: '/mami'));
         request.add(sealed);
-        final response = await request.close().timeout(timeout * 6);
+        final response = await request.close().timeout(timeout * 10);
         if (response.statusCode == 403) {
           if (scanning) continue;
           throw const LinkException(

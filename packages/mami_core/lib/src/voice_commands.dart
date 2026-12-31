@@ -177,12 +177,17 @@ List<Conversation> searchChats(List<Conversation> chats, String query) {
 String? stripPcPrefix(String text) {
   final low = trLower(text);
   final m = RegExp(
-          r'^\s*(bilgisayardaki|bilgisayarda|bilgisayarımda|bilgisayara|pc.de)(?=[\s,:])[\s,:]*')
+          r'^\s*(bilgisayardaki|bilgisayardan|bilgisayarımdan|bilgisayarda|bilgisayarımda|bilgisayara|pc.de)(?=[\s,:])[\s,:]*')
       .firstMatch(low);
   if (m != null) {
     final rest = text.substring(m.end).trim();
     return rest.isEmpty ? null : rest;
   }
+  // "bilgisayar firefox aç": ek söylenmese de komut bilgisayar içindir.
+  final bare = RegExp(
+          r'^\s*bilgisayar[\s,]+(?=.+ (?:aç|kapat|çal|durdur|başlat)[.!]?\s*$)')
+      .firstMatch(low);
+  if (bare != null) return text.substring(bare.end).trim();
   final end = RegExp(r' (bilgisayarda|bilgisayarımda) aç[.!]?\s*$').firstMatch(low);
   return end == null ? null : '${text.substring(0, end.start).trim()} aç';
 }

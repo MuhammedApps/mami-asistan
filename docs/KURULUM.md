@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.13.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.14.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -96,7 +96,7 @@ bulunamadı" uyarısında Ayarlar'dan başka bir model seçin.
 
 ## Telefon ve bilgisayarı eşleştirme
 
-1. İki cihazı aynı Wi-Fi'a bağlayın.
+1. İlk eşleştirmede iki cihazı aynı ağa bağlayın (farklı ağ için aşağıya bakın).
 2. Bilgisayarda: **Cihaz Eşleştirme > Eşleştirmeyi aç** (QR çıkar).
 3. Telefonda: menü > **Cihaz Eşleştirme > QR kodu tara**.
 4. Bağlanmazsa güvenlik duvarında 47821/TCP'ye izin verin:
@@ -109,6 +109,24 @@ bilgisayarda gnome-keyring veya KWallet gerekir.
 API anahtarını iki cihazdan birine bir kez girmeniz yeterlidir; eşleşince
 diğerine de geçer. Sonradan değiştirmek veya silmek de ikisine yansır.
 **QR kodunu ve eşleştirme kodunu kimseyle paylaşmayın: anahtarınıza da erişir.**
+
+### Farklı ağlardan bağlanma (Tailscale)
+
+1. Bilgisayarda: `sudo pacman -S tailscale`, `sudo systemctl enable --now tailscaled`,
+   `sudo tailscale up`.
+2. Telefona Tailscale uygulamasını kurup aynı hesapla giriş yapın.
+3. MAMI'de eşleşmeyi kaldırıp QR kodu yeniden tarayın.
+
+Tailscale ayrı bir hizmettir; iki cihazda da açık olmalıdır.
+
+### "Bilgisayarı aç" (Wake-on-LAN)
+
+- Bilgisayarın BIOS ayarında Wake-on-LAN açık olmalı.
+- Kablolu ağ (Ethernet) gerekir: `sudo ethtool -s <arayüz> wol g`
+  (yeniden başlatınca sıfırlanabilir).
+- Telefon bilgisayarla aynı yerel ağda olmalıdır; Tailscale üzerinden çalışmaz.
+- QR kodu bu sürümle yeniden taranmalıdır.
+- Her donanım desteklemez, özellikle Wi-Fi'da ve tamamen kapalı dizüstülerde.
 
 ### Sesle bilgisayarı yönetme
 1. Bilgisayarda Cihaz Eşleştirme > **Komut ekle**: cümle `müziği durdur`,

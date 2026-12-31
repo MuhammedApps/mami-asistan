@@ -151,6 +151,19 @@ void main() {
     expect(await findDesktopId('olmayan', [dir]), isNull);
   });
 
+  test('ses algılayıcı gürültüye uyar, kısık kayıt yükseltilir', () {
+    final gate = SpeechGate();
+    for (var i = 0; i < 20; i++) {
+      gate.add(0.01, 3200);
+    }
+    expect(gate.spoke, isFalse);
+    gate.add(0.12, 3200);
+    expect(gate.spoke, isTrue);
+    final quiet = Uint8List.fromList([0xe8, 0x03, 0x18, 0xfc]); // ±1000
+    final loud = ByteData.sublistView(normalizePcm(quiet));
+    expect(loud.getInt16(0, Endian.little), 8000);
+  });
+
   test('WAV başlığı ve ses düzeyi', () {
     final wav = wavFromPcm(Uint8List(3200), 16000);
     expect(wav.length, 3244);

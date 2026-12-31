@@ -310,7 +310,8 @@ class MainActivity : FlutterActivity() {
                             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                             result.success(null)
                         }
-                        "openApp" -> result.success(openApp(value))
+                        "listApps" -> result.success(listApps())
+                        "openPackage" -> result.success(openPackage(value))
                         "openSettings" -> {
                             startActivity(Intent(Settings.ACTION_SETTINGS))
                             result.success("Ayarlar açıldı.")
@@ -404,20 +405,22 @@ class MainActivity : FlutterActivity() {
         return result.toByteArray()
     }
 
-    private fun openApp(name: String): String {
-        val tr = Locale.forLanguageTag("tr-TR")
-        val wanted = name.trim().lowercase(tr)
-        if (wanted.isEmpty()) return "Uygulama adı boş."
+    private fun listApps(): List<Map<String, String>> {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(launcher, 0).map {
-            it.loadLabel(packageManager).toString() to it.activityInfo.packageName
+        return packageManager.queryIntentActivities(launcher, 0).map {
+            mapOf(
+                "label" to it.loadLabel(packageManager).toString(),
+                "package" to it.activityInfo.packageName,
+            )
         }
-        val match = apps.firstOrNull { it.first.lowercase(tr) == wanted }
-            ?: apps.firstOrNull { it.first.lowercase(tr).startsWith(wanted) }
-            ?: return "\"$name\" adlı uygulama bulunamadı."
-        val intent = packageManager.getLaunchIntentForPackage(match.second)
+    }
+
+    private fun openPackage(name: String): String {
+        val intent = packageManager.getLaunchIntentForPackage(name)
             ?: return "Uygulama açılamadı."
-        return launch(intent, "${match.first} açıldı.")
+        val label = packageManager
+            .getApplicationLabel(packageManager.getApplicationInfo(name, 0))
+        return launch(intent, "$label açıldı.")
     }
 
     private fun setAlarm(time: String): String {

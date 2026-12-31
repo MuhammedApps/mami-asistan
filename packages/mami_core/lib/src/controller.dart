@@ -12,6 +12,7 @@ import 'platform.dart';
 import 'research.dart';
 import 'stores.dart';
 import 'voice_commands.dart';
+import 'wake_pc.dart';
 import 'turkish.dart';
 import 'weather.dart';
 
@@ -64,6 +65,12 @@ class AssistantController {
   /// Eşleşmiş bilgisayara iletilecek cümle mi? İletilirse sonucu döndürür,
   /// değilse null (yalnızca telefonda dolu).
   Future<String>? Function(String text)? remoteVoice;
+
+  /// Bilgisayarı uyandırır (yalnızca eşleşmiş telefonda dolu).
+  Future<String> Function()? wakePc;
+
+  /// Uygulama bilgisayarın kendisinde çalışıyorsa "bilgisayarda …" burada yapılır.
+  bool isPc = false;
 
   /// Kamera penceresini yönetir (yalnızca bilgisayarda dolu).
   String Function(CameraAsk ask)? camera;
@@ -192,7 +199,11 @@ class AssistantController {
     }
 
     try {
-      final forwarded = attachment == null ? remoteVoice?.call(text) : null;
+      final forwarded = attachment != null
+          ? null
+          : wakePc != null && isPowerOnRequest(text)
+              ? wakePc!()
+              : remoteVoice?.call(text);
       final ask = attachment == null && forwarded == null && camera != null
           ? parseCameraAsk(text)
           : null;
@@ -320,7 +331,12 @@ class AssistantController {
         return performAction(action, confirmed: action.type.direct);
       case RemoteCommand(:final action):
         final send = remote;
-        if (send == null) return 'Eşleşmiş bir bilgisayar yok.';
+        if (send == null) {
+          if (isPc) {
+            return performAction(action, confirmed: action.type.direct);
+          }
+          return 'Eşleşmiş bir bilgisayar yok.';
+        }
         return send(action);
     }
   }
@@ -700,8 +716,11 @@ class AssistantController {
     }
     try {
       // Açıkça "araştır" denmişse ikinci kaynak turu da yapılır.
-      final found = await research.search(searchQuery(asked.text),
-          quick: !trLower(asked.text).contains('araştır'));
+      final quick = !trLower(asked.text).contains('araştır');
+      // Yavaş bir arama yanıtı bekletmesin.
+      final found = await research
+          .search(searchQuery(asked.text), quick: quick)
+          .timeout(Duration(seconds: quick ? 3 : 12));
       if (found.isEmpty) return;
       final top = found.take(6).toList();
       reply.sources = [for (final r in top) r.source];
@@ -712,6 +731,8 @@ class AssistantController {
       });
     } on ResearchException {
       // Arama olmazsa model kendi bilgisiyle yanıtlar.
+    } on TimeoutException {
+      // Süre doldu; model kendi bilgisiyle yanıtlar.
     }
   }
 
@@ -778,16 +799,17 @@ class AssistantController {
   Future<String> transcribe(List<int> wav) => _once([
         attachmentPart('ses.wav', 'audio/wav', Uint8List.fromList(wav)),
         {
-          'text': 'Bu Türkçe ses kaydını yazıya dök. Yalnızca söylenenleri '
-              'yaz. Konuşma yoksa yalnızca [sessiz] yaz.'
+          'text': 'Bu, bir sesli asistana söylenen Türkçe bir cümle ya da '
+              'komut (uygulama adları İngilizce olabilir). Yazıya dök; yalnızca '
+              'söylenenleri yaz. Konuşma yoksa yalnızca [sessiz] yaz.'
         }
-      ]).then((t) => t == '[sessiz]' ? '' : t);
+      ], use: geminiDefaultModel).then((t) => t == '[sessiz]' ? '' : t);
 
-  Future<String> _once(List<Map<String, dynamic>> parts) async {
+  Future<String> _once(List<Map<String, dynamic>> parts, {String? use}) async {
     final out = StringBuffer();
     await for (final p in gemini.stream(
         apiKey: await apiKey(),
-        model: model(),
+        model: use ?? model(),
         thinkingLevel: _thinking,
         contents: [
           {'role': 'user', 'parts': parts}
