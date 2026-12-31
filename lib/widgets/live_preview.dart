@@ -37,7 +37,10 @@ class _LivePreviewState extends State<LivePreview> with WidgetsBindingObserver {
       final camera = CameraController(_cameras[_index], ResolutionPreset.medium,
           enableAudio: false);
       await camera.initialize();
-      if (!mounted) return camera.dispose();
+      if (!mounted) {
+        await camera.dispose();
+        return;
+      }
       setState(() {
         _camera = camera;
         _failed = false;
