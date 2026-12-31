@@ -129,7 +129,7 @@ class BriefingCommand extends Command {
 final _notifications = RegExp(r'^(?:(?:gelen|yeni|son) )?'
     r'(bildirim|mesaj)(?:ler|lar)(?:imi|ımı|im|ım|i|ı)? (?:oku|göster|neler|var mı)$');
 final _briefing = RegExp(r'^(?:günaydın(?: mami)?|(?:günlük|sabah) özet(?:i|im|imi)?'
-    r'|bugünün özeti|bugünü özetle|günümü özetle)$');
+    r'|bugünün özeti|bugünü özetle|günümü özetle|(?:bana )?(?:bir )?özet (?:geç|ver))$');
 
 class SetNameCommand extends Command {
   const SetNameCommand(this.name);

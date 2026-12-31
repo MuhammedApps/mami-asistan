@@ -6,6 +6,7 @@ import 'documents.dart';
 import 'backup.dart';
 import 'gemini.dart';
 import 'history.dart';
+import 'news.dart';
 import 'models.dart';
 import 'offline.dart';
 import 'platform.dart';
@@ -71,6 +72,12 @@ class AssistantController {
 
   /// Uygulama bilgisayarın kendisinde çalışıyorsa "bilgisayarda …" burada yapılır.
   bool isPc = false;
+
+  /// Özetteki haber başlıkları; boşsa özet habersizdir.
+  NewsService? news;
+
+  /// Haber verilip henüz okunmamış bildirimler ("oku" bunları okur).
+  final unread = <({String app, String title, String text, bool message})>[];
 
   /// Bilgisayarda: cümleyi eşleşmiş telefonda yaptırır.
   Future<String> Function(String text)? toPhone;
@@ -208,6 +215,27 @@ class AssistantController {
 
     try {
       final said = fixTurkish(text);
+      if (attachment == null &&
+          unread.isNotEmpty &&
+          RegExp(r'^(oku|bildirimi oku)[.!]?$').hasMatch(trLower(said))) {
+        reply
+          ..text = unread
+              .map((n) => '${n.app}, ${n.title}: ${n.text}')
+              .join('\n')
+          ..isPrivate = true;
+        unread.clear();
+        chat.messages.add(reply);
+        onChange();
+        if (speak) {
+          setState(AssistantState.speaking);
+          try {
+            await speaker.speak(speakable(reply.text));
+          } catch (_) {}
+        }
+        if (generation == _generation) setState(AssistantState.idle);
+        await stores.chats.save();
+        return;
+      }
       final Future<String>? forwarded;
       if (attachment != null) {
         forwarded = null;
@@ -233,7 +261,8 @@ class AssistantController {
             : ask != null
                 ? camera!(ask)
                 : await _runCommand(command!);
-        reply.isPrivate = command is ReadNotificationsCommand;
+        reply.isPrivate = command is ReadNotificationsCommand ||
+            (command is BriefingCommand && notifications != null);
         if (generation != _generation) return;
         chat.messages.add(reply);
       } else {
@@ -445,8 +474,11 @@ class AssistantController {
             r.at.day == today.day)
         .toList();
     final tasks = stores.tasks.items.where((t) => !t.done).toList();
+    final headlines = await news?.headlines() ?? const <String>[];
+    final read = await notifications?.call();
     return [
-      'Günaydın${userName.isEmpty ? '' : ' $userName'}. Bugün ${trDate(today)}.',
+      '${today.hour < 12 ? 'Günaydın' : 'Merhaba'} efendim. Saat '
+          '${trTime(today)}, bugün ${trDate(today)}.',
       if (userCity.isEmpty)
         'Hava için "şehrim Ankara" gibi şehrinizi kaydedin.'
       else
@@ -463,6 +495,12 @@ class AssistantController {
         'Açık görevler:\n${[
           for (final t in tasks.take(5)) '• ${t.title}'
         ].join('\n')}',
+      if (read != null && read.isNotEmpty)
+        'Bildirimler:\n${[
+          for (final n in read.take(5)) '• ${n.app}, ${n.title}: ${n.text}'
+        ].join('\n')}',
+      if (headlines.isNotEmpty)
+        'Günün haberleri:\n${[for (final h in headlines) '• $h'].join('\n')}',
     ].join('\n');
   }
 
@@ -592,7 +630,9 @@ class AssistantController {
     final memory = stores.memory.items
         .map((m) => '- ${m.isNote ? '[not] ' : ''}${m.text}')
         .join('\n');
-    return 'Sen MAMI adlı Türkçe konuşan bir kişisel asistansın. Seni '
+    return 'Sen MAMI adlı Türkçe konuşan bir kişisel asistansın. '
+        'Kullanıcıya "efendim" diye hitap et. Kısa, zeki ve yerinde hafif '
+        'esprili ol; üzücü, ciddi veya güvenlik konularında espri yapma. Seni '
         '$developerName adında bir genç geliştirdi; kim yaptığı sorulursa bunu '
         've web sitesini ($developerSite) söyle. Hemen yanıt '
         'ver, olabildiğince kısa: çoğunlukla bir iki cümle. Yalnızca kullanıcı '

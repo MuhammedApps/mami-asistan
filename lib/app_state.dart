@@ -288,6 +288,65 @@ class AppState extends ChangeNotifier {
   bool writing = false;
   LiveView view = LiveView.none;
   int _liveRun = 0;
+
+  /// "Ankara · 12°, açık" (saatin yanında).
+  String placeWeather = '';
+
+  static const _assist = MethodChannel('mami/assist');
+  Set<String>? _seenNotifications;
+
+  Future<void> _updateWeather() async {
+    var city = controller.userCity;
+    if (city.isEmpty) city = await controller.news?.city() ?? '';
+    if (city.isEmpty) return;
+    final now = await controller.weather.brief(city);
+    placeWeather = now.isEmpty ? city : '$city · $now';
+    notifyListeners();
+  }
+
+  /// Telefonda yan tuşla açıldıysak hemen dinlemeye geçilir.
+  Future<void> checkAssist() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final asked = await _assist.invokeMethod<bool>('take') ?? false;
+      if (asked && !micActive) await toggleMic();
+    } catch (_) {}
+  }
+
+  Future<void> openAssistantSettings() async {
+    try {
+      await _assist.invokeMethod<void>('settings');
+    } catch (_) {
+      toast('Ayar açılamadı: Telefon Ayarları > Varsayılan uygulamalar.');
+    }
+  }
+
+  /// Yeni bildirimleri haber verir; içerik yalnızca "oku" denince okunur.
+  Future<void> _checkNotifications() async {
+    if (!settings.announce || micActive || live) return;
+    if (controller.state != AssistantState.idle) return;
+    final list = await controller.notifications?.call();
+    if (list == null) return;
+    String key(({String app, String title, String text, bool message}) n) =>
+        '${n.app}|${n.title}|${n.text}';
+    final seen = _seenNotifications;
+    _seenNotifications = {for (final n in list) key(n), ...?seen};
+    // İlk turda eskiler duyurulmaz.
+    if (seen == null) return;
+    final fresh = [
+      for (final n in list)
+        if (!seen.contains(key(n))) n
+    ];
+    if (fresh.isEmpty) return;
+    controller.unread.addAll(fresh);
+    while (controller.unread.length > 5) {
+      controller.unread.removeAt(0);
+    }
+    final apps = {for (final n in fresh) n.app}.join(', ');
+    final message = 'Efendim, $apps bildirimi geldi. "Oku" deyin, okuyayım.';
+    toast(message);
+    await _say(message);
+  }
   final camera = CameraControl();
   final _timers = <Timer>[];
 
@@ -307,7 +366,14 @@ class AppState extends ChangeNotifier {
     _checkStatus();
     _checkReminders();
     applyWake();
+    _updateWeather();
+    checkAssist();
+    _checkNotifications();
     _timers
+      ..add(Timer.periodic(
+          const Duration(minutes: 30), (_) => _updateWeather()))
+      ..add(Timer.periodic(
+          const Duration(seconds: 8), (_) => _checkNotifications()))
       ..add(Timer.periodic(const Duration(seconds: 30), (_) => _checkStatus()))
       ..add(Timer.periodic(
           const Duration(seconds: 15), (_) => _checkReminders()));

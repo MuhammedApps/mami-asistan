@@ -68,6 +68,12 @@ class Settings {
   /// Bilgisayarda: telefonun parmak iziyle kilit açmasına izin.
   bool allowUnlock = false;
 
+  /// Telefonda yeni bildirim gelince haber ver.
+  bool announce = true;
+
+  /// Bilgisayarda otomatik başlatma bir kez açıldı mı?
+  bool autostartSet = false;
+
   /// Uyandırma sözcüğünün tanıyıcıda duyulan biçimleri.
   List<String> wakeAliases = [];
 
@@ -115,6 +121,8 @@ class Settings {
       cameraSize = (j['cameraSize'] as num? ?? 0).toDouble();
       portrait = j['portrait'] as String? ?? '';
       allowUnlock = j['allowUnlock'] as bool? ?? false;
+      announce = j['announce'] as bool? ?? true;
+      autostartSet = j['autostartSet'] as bool? ?? false;
       wakeAliases = [for (final a in j['wakeAliases'] as List? ?? const []) '$a'];
     } catch (_) {}
   }
@@ -153,6 +161,8 @@ class Settings {
       'cameraSize': cameraSize,
       'portrait': portrait,
       'allowUnlock': allowUnlock,
+      'announce': announce,
+      'autostartSet': autostartSet,
       'wakeAliases': wakeAliases,
     }));
   }

@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.15.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.16.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -127,6 +127,15 @@ Tailscale ayrı bir hizmettir; iki cihazda da açık olmalıdır.
 - Telefon bilgisayarla aynı yerel ağda olmalıdır; Tailscale üzerinden çalışmaz.
 - QR kodu bu sürümle yeniden taranmalıdır.
 - Her donanım desteklemez, özellikle Wi-Fi'da ve tamamen kapalı dizüstülerde.
+
+### Özet, bildirim ve yan tuş
+
+- `özet geç`: saat, hava, hatırlatıcılar, görevler, bildirimler (telefon) ve
+  Google Haberler başlıkları.
+- Saatin yanındaki şehir, kayıtlı şehrinizdir; kayıtlı değilse internet
+  bağlantınızdan tahmin edilir (IP adresi ipwho.is hizmetine gider).
+- Bildirim gelince MAMI haber verir; `oku` deyince okur.
+- Yan tuş: Ayarlar > **MAMI'yi varsayılan asistan yap**.
 
 ### Parmak iziyle kilit açma
 

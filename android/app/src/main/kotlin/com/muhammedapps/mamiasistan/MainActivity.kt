@@ -226,6 +226,22 @@ class MainActivity : FlutterActivity() {
                 }
             },
         )
+        if (intent?.action == Intent.ACTION_ASSIST) assist = true
+        MethodChannel(messenger, "mami/assist").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "take" -> {
+                    result.success(assist)
+                    assist = false
+                }
+                "settings" -> try {
+                    startActivity(Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS))
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("assist", e.message, null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(messenger, "mami/biometric").setMethodCallHandler { call, result ->
             if (call.method == "auth") authenticate(result) else result.notImplemented()
         }
@@ -477,6 +493,13 @@ class MainActivity : FlutterActivity() {
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "MAMI"),
             "Alarm saat uygulamasına gönderildi.",
         )
+    }
+
+    private var assist = false
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_ASSIST) assist = true
     }
 
     override fun onResume() {

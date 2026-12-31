@@ -381,6 +381,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }),
         ],
       ]),
+      if (Platform.isAndroid)
+        block('YAN TUŞ VE BİLDİRİM', [
+          OutlinedButton(
+              onPressed: app.openAssistantSettings,
+              child: const Text('MAMI\'yi varsayılan asistan yap')),
+          Text(
+              'Açılan ekranda dijital asistan olarak MAMI Asistan\'ı seçin. '
+              'Bazı telefonlarda yan tuş ayarından da "asistan" seçilmelidir.',
+              style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Bildirim gelince haber ver'),
+              subtitle: const Text(
+                  'Bildirim erişimi açık ve MAMI çalışıyor olmalı.'),
+              value: s.announce,
+              onChanged: (v) => _change(app, (s) => s.announce = v)),
+        ]),
       block('PORTRE', [
         Text(
             'Kürenin yanında gösterilir. Görsel cihazınızda şifreli kalır. '

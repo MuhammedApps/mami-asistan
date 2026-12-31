@@ -44,6 +44,25 @@ class WeatherService {
     }
   }
 
+  /// Saatin yanında gösterilen kısa hava: "12°, açık"; alınamazsa boş.
+  Future<String> brief(String city) async {
+    try {
+      final found = await _get(Uri.https('geocoding-api.open-meteo.com',
+          '/v1/search', {'name': city, 'count': '1', 'language': 'tr'}));
+      final place = (found['results'] as List).first as Map<String, dynamic>;
+      final data = await _get(Uri.https('api.open-meteo.com', '/v1/forecast', {
+        'latitude': '${place['latitude']}',
+        'longitude': '${place['longitude']}',
+        'current': 'temperature_2m,weather_code',
+      }));
+      final current = data['current'] as Map<String, dynamic>;
+      return '${(current['temperature_2m'] as num).round()}°, '
+          '${_sky(current['weather_code'] as num?)}';
+    } catch (_) {
+      return '';
+    }
+  }
+
   static String describe(
       String place, Map<String, dynamic> data, bool tomorrow) {
     final daily = data['daily'] as Map<String, dynamic>;

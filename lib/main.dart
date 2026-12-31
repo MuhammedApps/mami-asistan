@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app_state.dart';
 import 'screens/shell.dart';
+import 'services/autostart.dart';
 import 'services/capture.dart';
 import 'services/device.dart';
 import 'services/engine.dart';
@@ -84,6 +85,16 @@ Future<AppState> createState(Directory dir) async {
     ..autoRun = (() => settings.autoRun)
     ..readFile = vault.readFile;
   controller.isPc = !android;
+  controller.news = NewsService();
+  // Kullanıcının isteği: bilgisayar açılınca MAMI de açılsın (bir kez açılır,
+  // Ayarlar'dan kapatılabilir).
+  if (!android && !settings.autostartSet) {
+    try {
+      setAutostart(true);
+      settings.autostartSet = true;
+      await settings.save();
+    } catch (_) {}
+  }
   if (android) controller.notifications = AndroidDevice.notifications;
   final captures =
       CaptureService(Directory('${dir.path}/dosyalar'), vault: vault);
@@ -147,9 +158,19 @@ class MamiApp extends StatefulWidget {
 }
 
 class _MamiAppState extends State<MamiApp> {
+  late final _life = AppLifecycleListener(
+      onResume: () => unawaited(widget.state.checkAssist()));
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _life;
     // Her cihaz işlemi bu onay penceresinden geçer.
     widget.state.controller.confirm = (action) async {
       final context = widget.state.navigatorKey.currentContext;

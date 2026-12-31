@@ -12,6 +12,7 @@ export 'src/gemini.dart';
 export 'src/history.dart';
 export 'src/library.dart';
 export 'src/link.dart';
+export 'src/news.dart';
 export 'src/models.dart';
 export 'src/offline.dart';
 export 'src/phone_commands.dart';

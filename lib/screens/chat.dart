@@ -64,6 +64,12 @@ class ChatScreen extends StatelessWidget {
         final showInput =
             !compact || app.showInput || messages.isNotEmpty || app.pending != null;
         return Column(children: [
+          if (compact && !tight && app.placeWeather.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('${trTime(DateTime.now())} · ${app.placeWeather}',
+                  style: TextStyle(fontSize: 13, color: MamiColors.muted)),
+            ),
           if (app.controller.warning != null) const _Warning(),
           if (app.hasKey == false && !keyboardOpen) const _KeyHint(),
           if (messages.isEmpty) ...[

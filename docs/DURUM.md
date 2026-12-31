@@ -1,6 +1,6 @@
 # Durum: ne test edildi, ne eksik
 
-## Doğrulama (29 Aralık 2026, sürüm 1.15.0)
+## Doğrulama (29 Aralık 2026, sürüm 1.16.0)
 
 | Kontrol | Sonuç |
 |---|---|

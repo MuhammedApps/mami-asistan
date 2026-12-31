@@ -315,6 +315,9 @@ class _SidebarState extends State<Sidebar> {
             const SizedBox(height: 8),
             Text(trTime(now), style: const TextStyle(fontSize: 22)),
             Text(trDate(now), style: const TextStyle(fontSize: 11.5)),
+            if (app.placeWeather.isNotEmpty)
+              Text(app.placeWeather,
+                  style: TextStyle(fontSize: 12, color: MamiColors.cyan)),
           ]),
         ),
       ),
