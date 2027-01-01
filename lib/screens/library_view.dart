@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
 import '../app_state.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/pdf_reader.dart';
 
 /// Kamera görüntüsünün üzerindeki sanal kitaplık. El hareketi olaylarıyla
 /// ([handle]) ya da fareyle kullanılır. Konumlar 0-1 arasıdır.
@@ -29,6 +31,40 @@ class LibraryViewState extends State<LibraryView> {
   int _page = 0; // 0: özet, 1: notlar
   bool _busy = false;
   Offset? _pointer;
+  String? _pdf;
+  final _pdfKey = GlobalKey<PdfReaderState>();
+
+  static const _classics = [
+    'Suç ve Ceza - Fyodor Dostoyevski', 'Sefiller - Victor Hugo',
+    'Don Kişot - Miguel de Cervantes', 'Simyacı - Paulo Coelho',
+    'Küçük Prens - Antoine de Saint-Exupéry', '1984 - George Orwell',
+    'Hayvan Çiftliği - George Orwell', 'Dönüşüm - Franz Kafka',
+    'Kürk Mantolu Madonna - Sabahattin Ali',
+    'İnce Memed - Yaşar Kemal', 'Tutunamayanlar - Oğuz Atay',
+    'Saatleri Ayarlama Enstitüsü - Ahmet Hamdi Tanpınar',
+    'Çalıkuşu - Reşat Nuri Güntekin', 'Savaş ve Barış - Lev Tolstoy',
+    'Yabancı - Albert Camus', 'Fahrenheit 451 - Ray Bradbury',
+    'Sapiens - Yuval Noah Harari', 'Nutuk - Mustafa Kemal Atatürk',
+  ];
+
+  Future<void> _addClassics() async {
+    final known = {for (final b in books) b.title};
+    for (final line in _classics) {
+      final b = parseBookLine(line)!;
+      if (!known.contains(b.title)) {
+        books.add(Book(id: newId(), title: b.title, author: b.author));
+      }
+    }
+    await app.stores.books.save();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openPdf() async {
+    final file = await openFile(acceptedTypeGroups: [
+      const XTypeGroup(label: 'PDF', extensions: ['pdf'])
+    ]);
+    if (file != null && mounted) setState(() => _pdf = file.path);
+  }
 
   AppState get app => widget.app;
   late final _covers = widget.covers ?? CoverService();
@@ -126,6 +162,14 @@ class LibraryViewState extends State<LibraryView> {
     // Bir iletişim kutusu açıkken arkadaki kitaplık el hareketiyle değişmesin.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final parts = event.split(' ');
+    if (_pdf != null) {
+      if (parts.first == 'swipe') {
+        _pdfKey.currentState?.turn(parts.last == 'left' ? 1 : -1);
+      } else if (parts.first == 'fist') {
+        setState(() => _pdf = null);
+      }
+      return;
+    }
     Offset? at() {
       final x = double.tryParse(parts.length > 1 ? parts[1] : '');
       final y = double.tryParse(parts.length > 2 ? parts[2] : '');
@@ -298,6 +342,12 @@ class LibraryViewState extends State<LibraryView> {
                   child: Icon(Icons.circle_outlined,
                       size: 18, color: Colors.cyanAccent)),
             ),
+          if (_pdf case final path?)
+            Positioned.fill(
+              child: PdfReader(path,
+                  key: _pdfKey,
+                  onClose: () => setState(() => _pdf = null)),
+            ),
         ]);
       });
 
@@ -311,6 +361,8 @@ class LibraryViewState extends State<LibraryView> {
         child: Row(children: [
           _button(Icons.add, 'Kitap ekle', _add),
           _button(Icons.auto_awesome, 'Kitap öner', _recommend),
+          _button(Icons.library_add, 'Klasikleri ekle', _addClassics),
+          _button(Icons.picture_as_pdf, 'PDF kitap aç', _openPdf),
           const Spacer(),
           if (_pages > 1) ...[
             _button(Icons.chevron_left, 'Önceki raf', () => _turn(-1)),

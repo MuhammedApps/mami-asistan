@@ -22,3 +22,5 @@ export 'src/stores.dart';
 export 'src/turkish.dart';
 export 'src/voice_commands.dart';
 export 'src/weather.dart';
+export 'src/mail.dart';
+export 'src/providers.dart';

@@ -76,3 +76,39 @@ assert found.count("fist") == 1, found
 found, _ = run(BookControls(), [[]])
 assert found == ["point -1 -1"]
 print("hareket testleri tamam")
+
+# Fare: hareket, tık ve çıkış.
+from mouse import MouseControl  # noqa: E402
+
+
+class Fake:
+    def __init__(self):
+        self.log = []
+
+    def move(self, dx, dy):
+        self.log.append(("move", dx, dy))
+
+    def button(self, code, down):
+        self.log.append(("button", down))
+
+    def click(self, code=0):
+        self.log.append(("click",))
+
+    def scroll(self, steps):
+        self.log.append(("scroll", steps))
+
+
+fake = Fake()
+run(MouseControl(fake), [[hand("point", 300)], [hand("point", 340)],
+                         [hand("pinch", 340)], [hand("open", 340)]])
+assert any(e[0] == "move" and e[1] > 0 for e in fake.log), fake.log
+assert ("button", True) in fake.log and ("button", False) in fake.log, fake.log
+found, _ = run(MouseControl(Fake()), [[hand("fist")]] * 15)
+assert found == ["mouseoff"], found
+
+# Komut hareketi yalnız açıkken olay üretir.
+with_acts = Effects()
+with_acts.enabled.add("komut")
+found, _ = run(with_acts, [[hand("thumb")]] * 14)
+assert "act playpause" in found, found
+print("fare ve komut testleri tamam")

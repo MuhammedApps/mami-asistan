@@ -38,7 +38,11 @@ class _CameraPanelState extends State<CameraPanel> {
   bool _skeleton = false;
   bool _controls = true;
   bool _guide = true;
-  final _effects = {for (final e in _effectNames.keys) e};
+  // Hareketle komut yanlışlıkla çalışmasın diye kapalı başlar.
+  final _effects = {
+    for (final e in _effectNames.keys)
+      if (e != 'komut') e
+  };
   static const _effectNames = {
     'ates': 'Ateş',
     'muhur': 'Mühür',
@@ -46,6 +50,8 @@ class _CameraPanelState extends State<CameraPanel> {
     'patlama': 'Patlama',
     'simsek': 'Şimşek',
     'iz': 'İz',
+    'ses': 'Efekt sesi',
+    'komut': 'Hareketle komut',
   };
   static const _guideWidth = 200.0;
   final _library = GlobalKey<LibraryViewState>();
@@ -66,6 +72,7 @@ class _CameraPanelState extends State<CameraPanel> {
     if (app.settings.cameraSize > 0) _side = app.settings.cameraSize;
     control.addListener(_controlChanged);
     control.grab = () async => _frame.value;
+    control.send = _send;
     app.link?.remoteFrame.addListener(_phoneFrame);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => cameraActive.value = true);
@@ -219,7 +226,15 @@ class _CameraPanelState extends State<CameraPanel> {
   }
 
   void _event(String event) {
-    if (_mode == CameraMode.effect && event == 'mute') {
+    if (event == 'mouseoff') {
+      app.closeCamera();
+      app.toast('Fare modu kapandı.');
+    } else if (event == 'nouinput') {
+      setState(() => _error = 'Sanal fare açılamadı (/dev/uinput). Paketi '
+          'kurduktan sonra bilgisayarı yeniden başlatın.');
+    } else if (event.startsWith('act ')) {
+      unawaited(app.gestureAct(event.substring(4)));
+    } else if (_mode == CameraMode.effect && event == 'mute') {
       unawaited(app.stopAll());
     } else if (_mode == CameraMode.book) {
       _library.currentState?.handle(event);
@@ -242,6 +257,7 @@ class _CameraPanelState extends State<CameraPanel> {
     _run++;
     control.removeListener(_controlChanged);
     control.grab = null;
+    control.send = null;
     app.link?.remoteFrame.removeListener(_phoneFrame);
     _process?.kill();
     _frame.dispose();
@@ -450,6 +466,15 @@ class _CameraPanelState extends State<CameraPanel> {
           'İki işaret parmağı: şimşek',
           'Tek işaret parmağı: iz çiz',
           'Yumruğu tut: asistanı sustur',
+          'Komut açıksa: başparmak çal/durdur, iki parmak ekran görüntüsü, '
+              'açık el kaydır sonraki/önceki parça',
+        ],
+      CameraMode.mouse => const [
+          'İşaret parmağı: imleci oynat',
+          'Baş + işaret birleşik: tıkla (tutunca sürükle)',
+          'Baş + orta parmak: sağ tık',
+          'İki parmak: kaydır',
+          'Yumruğu 1 sn tut: fare modundan çık',
         ],
       CameraMode.book => const [
           'Parmak birleştir: kitabı aç',

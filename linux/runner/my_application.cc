@@ -1,5 +1,7 @@
 #include "my_application.h"
 
+#include <cstring>
+
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -18,8 +20,19 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 
 static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
                              gpointer user_data) {
-  gtk_window_deiconify(GTK_WINDOW(user_data));
-  gtk_window_present(GTK_WINDOW(user_data));
+  GtkWindow* window = GTK_WINDOW(user_data);
+  if (strcmp(fl_method_call_get_name(call), "mini") == 0) {
+    // Küçük ve üstte duran pencere. Wayland konumu uygulamaya bırakmaz.
+    FlValue* args = fl_method_call_get_args(call);
+    gboolean mini = fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                    fl_value_get_bool(args);
+    gtk_window_unmaximize(window);
+    gtk_window_resize(window, mini ? 420 : 1280, mini ? 680 : 800);
+    gtk_window_set_keep_above(window, mini);
+  } else {
+    gtk_window_deiconify(window);
+    gtk_window_present(window);
+  }
   fl_method_call_respond_success(call, nullptr, nullptr);
 }
 

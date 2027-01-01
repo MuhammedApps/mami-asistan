@@ -74,6 +74,15 @@ class Settings {
   /// Bilgisayarda otomatik başlatma bir kez açıldı mı?
   bool autostartSet = false;
 
+  /// Açılışta küçük canlı sohbet penceresi (bilgisayar).
+  bool miniLive = true;
+  String mailHost = 'imap.gmail.com';
+  String mailUser = '';
+
+  /// 'gemini', 'groq' ya da 'xai'.
+  String provider = 'gemini';
+  Map<String, String> altModels = {};
+
   /// Uyandırma sözcüğünün tanıyıcıda duyulan biçimleri.
   List<String> wakeAliases = [];
 
@@ -123,6 +132,14 @@ class Settings {
       allowUnlock = j['allowUnlock'] as bool? ?? false;
       announce = j['announce'] as bool? ?? true;
       autostartSet = j['autostartSet'] as bool? ?? false;
+      miniLive = j['miniLive'] as bool? ?? true;
+      mailHost = j['mailHost'] as String? ?? 'imap.gmail.com';
+      mailUser = j['mailUser'] as String? ?? '';
+      provider = j['provider'] as String? ?? 'gemini';
+      altModels = {
+        for (final e in (j['altModels'] as Map? ?? const {}).entries)
+          '${e.key}': '${e.value}'
+      };
       wakeAliases = [for (final a in j['wakeAliases'] as List? ?? const []) '$a'];
     } catch (_) {}
   }
@@ -163,6 +180,11 @@ class Settings {
       'allowUnlock': allowUnlock,
       'announce': announce,
       'autostartSet': autostartSet,
+      'miniLive': miniLive,
+      'mailHost': mailHost,
+      'mailUser': mailUser,
+      'provider': provider,
+      'altModels': altModels,
       'wakeAliases': wakeAliases,
     }));
   }

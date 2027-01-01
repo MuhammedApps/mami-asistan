@@ -229,12 +229,23 @@ List<String> splitSentences(String text, {int limit = 220}) {
 }
 
 /// Bilgisayardaki kamera penceresi için sesli istekler.
-enum CameraAsk { open, close, normal, xray, effect, book, full, small, phone, computer }
+enum CameraAsk {
+  open, close, normal, xray, effect, book, full, small, phone, computer,
+  mouse, click, rightClick, doubleClick, scrollUp, scrollDown, //
+}
 
 const _open = r'(?: (?:aç|geç)| (?:modu|kipi|moduna|kipine|efekti)(?:nu|ni|nı)?(?: (?:aç|geç))?)';
 final _cameraAsks = <CameraAsk, RegExp>{
   CameraAsk.open: RegExp(r'^kamerayı aç$'),
-  CameraAsk.close: RegExp(r'^kamerayı kapat$'),
+  CameraAsk.mouse:
+      RegExp(r'^(?:el )?fare (?:modu(?:nu)?|kipi(?:ni)?) (?:aç|geç)$'),
+  CameraAsk.click: RegExp(r'^(?:sol )?tıkla$'),
+  CameraAsk.rightClick: RegExp(r'^sağ tıkla$'),
+  CameraAsk.doubleClick: RegExp(r'^çift tıkla$'),
+  CameraAsk.scrollUp: RegExp(r'^yukarı kaydır$'),
+  CameraAsk.scrollDown: RegExp(r'^aşağı kaydır$'),
+  CameraAsk.close:
+      RegExp(r'^(?:kamerayı|(?:el )?fare (?:modunu|kipini)) kapat$'),
   CameraAsk.normal: RegExp(r'^normal (?:kamera(?:ya)?|mod(?:a|u)?)(?: (?:aç|geç))?$'),
   CameraAsk.xray: RegExp('^röntgen$_open\$'),
   CameraAsk.effect: RegExp('^efekt$_open\$'),

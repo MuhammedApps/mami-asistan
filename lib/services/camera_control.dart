@@ -6,7 +6,8 @@ enum CameraMode {
   normal('Normal', null),
   xray('Röntgen', 'xray'),
   effect('Efekt', 'effect'),
-  book('Kitap', 'book');
+  book('Kitap', 'book'),
+  mouse('Fare', 'mouse');
 
   const CameraMode(this.label, this.helper);
   final String label;
@@ -25,6 +26,9 @@ class CameraControl extends ChangeNotifier {
 
   /// Açık kameradan o anki kareyi verir (canlı sohbet).
   Future<Uint8List?> Function()? grab;
+
+  /// Açık kamera yardımcısına komut satırı yollar (sesle fare).
+  void Function(String line)? send;
 
   void set({CameraMode? mode, bool? phone, bool? full}) {
     this.mode = mode ?? this.mode;

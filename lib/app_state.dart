@@ -57,6 +57,9 @@ class AppState extends ChangeNotifier {
     MamiColors.light = settings.lightTheme;
     themeLight.value = settings.lightTheme;
     controller.onChange = _changed;
+    controller.printer = printText;
+    controller.readMail = readMail;
+    controller.altModel = altModel;
     link?.addListener(_changed);
     link?.onMessage = toast;
     link?.onReply = _pcReply;
@@ -199,6 +202,24 @@ class AppState extends ChangeNotifier {
       case CameraAsk.open:
       case CameraAsk.close:
         break;
+      case CameraAsk.mouse:
+        camera.set(mode: CameraMode.mouse, phone: false);
+      case CameraAsk.click ||
+            CameraAsk.rightClick ||
+            CameraAsk.doubleClick ||
+            CameraAsk.scrollUp ||
+            CameraAsk.scrollDown:
+        if (!cameraPanel || camera.mode != CameraMode.mouse) {
+          return 'Önce "fare modunu aç" deyin.';
+        }
+        camera.send?.call('mouse ${switch (ask) {
+          CameraAsk.click => 'click',
+          CameraAsk.rightClick => 'right',
+          CameraAsk.doubleClick => 'double',
+          CameraAsk.scrollUp => 'up',
+          _ => 'down',
+        }}');
+        return 'Tamam efendim.';
       case CameraAsk.normal:
         camera.set(mode: CameraMode.normal);
       case CameraAsk.xray:
@@ -292,6 +313,107 @@ class AppState extends ChangeNotifier {
   /// "Ankara · 12°, açık" (saatin yanında).
   String placeWeather = '';
 
+  static const _print = MethodChannel('mami/print');
+
+  /// Bilgisayarda küçük, üstte duran sohbet penceresi.
+  bool mini = false;
+
+  Future<void> setMini(bool value) async {
+    mini = value;
+    notifyListeners();
+    try {
+      await _window.invokeMethod<void>('mini', value);
+    } catch (_) {}
+  }
+
+  /// Kamera efekt kipindeki hareket komutları.
+  Future<void> gestureAct(String act) async {
+    if (act == 'screenshot') {
+      if (!settings.allowScreen) return;
+      try {
+        final shot = await captures.screenshot(delay: Duration.zero);
+        if (shot != null) attachPhoto(shot);
+      } catch (e) {
+        toast('$e');
+      }
+      return;
+    }
+    final command = act == 'playpause' ? 'play-pause' : act;
+    try {
+      await Process.run('playerctl', [command]);
+    } catch (_) {}
+  }
+
+  Future<String> printText(String text, Attachment? file) async {
+    try {
+      if (Platform.isAndroid) {
+        if (file != null) {
+          return 'Telefonda dosyayı kendi uygulamasından yazdırın.';
+        }
+        await _print.invokeMethod<void>('text', text);
+        return 'Yazdırma ekranını açtım; yazıcınızı seçin.';
+      }
+      final dir = await Directory.systemTemp.createTemp('mami-yazdir');
+      try {
+        final path = '${dir.path}/${file?.name ?? 'mami.txt'}';
+        if (file == null) {
+          await File(path).writeAsString(text);
+        } else {
+          await File(path).writeAsBytes(await captures.read(file.path));
+        }
+        final r = await Process.run('lp', ['--', path]);
+        return r.exitCode == 0
+            ? 'Yazıcıya gönderdim efendim.'
+            : 'Yazdırılamadı. Varsayılan bir yazıcı ekli olmalı (CUPS).';
+      } finally {
+        await dir.delete(recursive: true);
+      }
+    } on ProcessException {
+      return 'Yazdırmak için "cups" paketini kurun.';
+    } catch (e) {
+      return 'Yazdırılamadı: $e';
+    }
+  }
+
+  Future<String?> readMail() async {
+    if (settings.mailUser.isEmpty) return null;
+    final password = await mailPassword?.read() ?? '';
+    if (password.isEmpty) return null;
+    try {
+      final box =
+          await MailClient(settings.mailHost, settings.mailUser, password)
+              .unread();
+      if (box.total == 0) return 'Okunmamış mailiniz yok.';
+      return '${box.total} okunmamış mail var.\n${[
+        for (final m in box.latest) '• ${m.from}: ${m.subject}'
+      ].join('\n')}';
+    } on MailException catch (e) {
+      return e.message;
+    }
+  }
+
+  Future<AltModel?> altModel() async {
+    final p = altProviders[settings.provider];
+    if (p == null) return null;
+    final key = await altKeys?[settings.provider]?.read() ?? '';
+    if (key.isEmpty) return null;
+    final model = settings.altModels[settings.provider] ?? '';
+    return (url: p.url, key: key, model: model.isEmpty ? p.model : model);
+  }
+
+  /// Mail şifresi ve diğer servislerin anahtarları güvenli kasada.
+  KeyStore? mailPassword;
+  Map<String, KeyStore>? altKeys;
+
+  Future<void> _startMini() async {
+    if (!Platform.isLinux || !settings.miniLive) return;
+    if (!settings.permissionsAsked || !settings.allowMic || hasKey != true) {
+      return;
+    }
+    await setMini(true);
+    setLive(true);
+  }
+
   static const _assist = MethodChannel('mami/assist');
   Set<String>? _seenNotifications;
 
@@ -362,7 +484,7 @@ class AppState extends ChangeNotifier {
 
   /// Açılışta çağrılır; testlerde çağrılmaz.
   void startBackgroundChecks() {
-    refreshKey();
+    refreshKey().then((_) => _startMini());
     _checkStatus();
     _checkReminders();
     applyWake();

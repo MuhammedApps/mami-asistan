@@ -117,6 +117,14 @@ List<String> placeNames(String spoken) {
   return [spoken.substring(0, m.start), spoken];
 }
 
+class MailCommand extends Command {
+  const MailCommand();
+}
+
+class PrintCommand extends Command {
+  const PrintCommand();
+}
+
 class ReadNotificationsCommand extends Command {
   const ReadNotificationsCommand({this.messagesOnly = false});
   final bool messagesOnly;
@@ -128,6 +136,10 @@ class BriefingCommand extends Command {
 
 final _notifications = RegExp(r'^(?:(?:gelen|yeni|son) )?'
     r'(bildirim|mesaj)(?:ler|lar)(?:imi|ımı|im|ım|i|ı)? (?:oku|göster|neler|var mı)$');
+final _mail = RegExp(r'^(?:(?:yeni|son) )?(?:mail|e-?posta)'
+    r'(?:ler)?(?:imi|im|i)? (?:oku|özetle|kontrol et|var mı)$|^mail özeti$');
+final _print = RegExp(r'^(?:bunu |son cevabı |son yanıtı |sohbeti )?'
+    r'(?:yazdır|yazıcıdan çıkar|yazıcıya gönder)$');
 final _briefing = RegExp(r'^(?:günaydın(?: mami)?|(?:günlük|sabah) özet(?:i|im|imi)?'
     r'|bugünün özeti|bugünü özetle|günümü özetle|(?:bana )?(?:bir )?özet (?:geç|ver))$');
 
@@ -170,6 +182,8 @@ Command? parseCommand(String input, DateTime now) {
     return ReadNotificationsCommand(messagesOnly: read[1] == 'mesaj');
   }
   if (_briefing.hasMatch(low)) return const BriefingCommand();
+  if (_mail.hasMatch(low)) return const MailCommand();
+  if (_print.hasMatch(low)) return const PrintCommand();
   final weather = _weather(text, low);
   if (weather != null) return weather;
   final city = RegExp(r"^(?:benim )?şehrim ([a-zçğıöşü]+)$").firstMatch(low);

@@ -398,6 +398,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: s.announce,
               onChanged: (v) => _change(app, (s) => s.announce = v)),
         ]),
+      block('DİĞER AI SERVİSİ (İSTEĞE BAĞLI)', [
+        DropdownButtonFormField<String>(
+            initialValue: s.provider,
+            items: [
+              const DropdownMenuItem(value: 'gemini', child: Text('Gemini')),
+              for (final e in altProviders.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value.label)),
+            ],
+            onChanged: (v) => _change(app, (s) => s.provider = v ?? 'gemini')),
+        if (s.provider != 'gemini') ...[
+          _SecretField(
+              key: ValueKey(s.provider),
+              label: 'API anahtarı',
+              store: app.altKeys?[s.provider]),
+          TextFormField(
+              key: ValueKey('model-${s.provider}'),
+              initialValue: s.altModels[s.provider] ??
+                  altProviders[s.provider]!.model,
+              decoration: const InputDecoration(labelText: 'Model adı'),
+              onChanged: (v) =>
+                  _change(app, (s) => s.altModels[s.provider] = v.trim())),
+        ],
+        Text(
+            'Yalnız yazılı sohbet yanıtları içindir; ses tanıma ve dosyalar '
+            'yine Gemini kullanır. Grok (xAI) her kullanımda ücret keser.',
+            style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+      ]),
+      block('MAİL (YALNIZCA OKUMA)', [
+        TextFormField(
+            initialValue: s.mailUser,
+            decoration: const InputDecoration(labelText: 'E-posta adresi'),
+            onChanged: (v) => _change(app, (s) => s.mailUser = v.trim())),
+        _SecretField(label: 'Uygulama şifresi', store: app.mailPassword),
+        TextFormField(
+            initialValue: s.mailHost,
+            decoration: const InputDecoration(labelText: 'IMAP sunucusu'),
+            onChanged: (v) => _change(app, (s) => s.mailHost = v.trim())),
+        Text(
+            'Gmail: hesabınızda 2 adımlı doğrulama açıkken bir "uygulama '
+            'şifresi" oluşturun; normal şifrenizi yazmayın. Sonra '
+            '"maillerimi oku" deyin.',
+            style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+      ]),
+      if (Platform.isLinux)
+        block('KÜÇÜK PENCERE', [
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Açılışta küçük canlı sohbet penceresi'),
+              subtitle: const Text('Açıkken mikrofon hemen dinlemeye başlar.'),
+              value: s.miniLive,
+              onChanged: (v) => _change(app, (s) => s.miniLive = v)),
+        ]),
       block('PORTRE', [
         Text(
             'Kürenin yanında gösterilir. Görsel cihazınızda şifreli kalır. '
@@ -593,4 +645,60 @@ Future<void> _teachWake(BuildContext context, AppState app) async {
   await app.applyWake();
   app.refresh();
   app.toast('Öğrenildi: ${heard.join(', ')}');
+}
+
+/// Gizli değer: kasaya yazılır, ekranda geri gösterilmez.
+class _SecretField extends StatefulWidget {
+  const _SecretField({super.key, required this.label, required this.store});
+  final String label;
+  final KeyStore? store;
+
+  @override
+  State<_SecretField> createState() => _SecretFieldState();
+}
+
+class _SecretFieldState extends State<_SecretField> {
+  final _text = TextEditingController();
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store?.read().then((v) {
+      if (mounted) setState(() => _saved = v.isNotEmpty);
+    });
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(String value) async {
+    await widget.store?.write(value);
+    _text.clear();
+    if (mounted) setState(() => _saved = value.trim().isNotEmpty);
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: _text,
+        obscureText: true,
+        onSubmitted: _save,
+        decoration: InputDecoration(
+          labelText: '${widget.label}${_saved ? ' (kayıtlı)' : ''}',
+          suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+                tooltip: 'Kaydet',
+                onPressed: () => _save(_text.text),
+                icon: const Icon(Icons.save)),
+            if (_saved)
+              IconButton(
+                  tooltip: 'Sil',
+                  onPressed: () => _save(''),
+                  icon: const Icon(Icons.delete_outline)),
+          ]),
+        ),
+      );
 }

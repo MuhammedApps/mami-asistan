@@ -100,7 +100,7 @@ Future<AppState> createState(Directory dir) async {
       CaptureService(Directory('${dir.path}/dosyalar'), vault: vault);
   // Eski sürümden kalan şifresiz dosyalar açılışı bekletmeden şifrelenir.
   unawaited(captures.protectAll());
-  return AppState(
+  final state = AppState(
     controller: controller,
     settings: settings,
     keys: keys,
@@ -130,6 +130,11 @@ Future<AppState> createState(Directory dir) async {
             ? AndroidVoiceInput()
             : LinuxVoiceInput(controller.transcribe)),
   );
+  state.mailPassword = SecureKeyStore('mail_password');
+  state.altKeys = {
+    for (final name in altProviders.keys) name: SecureKeyStore('${name}_key')
+  };
+  return state;
 }
 
 Future<void> askDesktopPermissions(AppState state) async {

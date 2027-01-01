@@ -21,7 +21,8 @@ import types
 import cv2
 import numpy as np
 
-from effects import ALL, BookControls, Effects
+from effects import ALL, BookControls, Effects, Sounds
+from mouse import MouseControl, VirtualMouse
 
 SIZE = 640
 
@@ -51,6 +52,7 @@ class Box:
 
 class Boxes:
     def __init__(self):
+        self.mouse_commands = []
         self.items = [Box()]
         self.grab = None  # (kutu, dx, dy)
         self.lock = threading.Lock()
@@ -62,8 +64,11 @@ class Boxes:
     def command(self, line):
         parts = line.split()
         if len(parts) == 2 and parts[0] == "mode":
-            if parts[1] in ("xray", "effect", "book"):
+            if parts[1] in ("xray", "effect", "book", "mouse"):
                 self.mode = parts[1]
+            return
+        if len(parts) == 2 and parts[0] == "mouse":
+            self.mouse_commands.append(parts[1])
             return
         if len(parts) == 2 and parts[0] == "mirror":
             self.mirror = parts[1] == "1"
@@ -570,6 +575,7 @@ def main():
         camera.thread.start()
     tracking.start()
     effects, books, mode = Effects(), BookControls(), None
+    sounds, mouse = Sounds(), None
     faces_at, hands_at = Smoother(), Smoother()
     seen, status = 0, 0
     try:
@@ -581,6 +587,16 @@ def main():
             if mode != boxes.mode:
                 mode = boxes.mode
                 effects, books = Effects(), BookControls()
+                effects.sounds = sounds
+                if mouse is not None:
+                    mouse.release()
+                    mouse.mouse.close()
+                    mouse = None
+                if mode == "mouse":
+                    try:
+                        mouse = MouseControl(VirtualMouse())
+                    except OSError:
+                        os.write(2, b"\n@nouinput\n")
             faces, hands = tracking.result
             faces, hands = faces_at(faces), hands_at(hands)
             events = []
@@ -590,6 +606,12 @@ def main():
                 image, events = effects.apply(frame, hands, time.monotonic())
             elif mode == "book":
                 image, events = books.apply(frame, hands, time.monotonic())
+            elif mode == "mouse":
+                image, events = frame, []
+                if mouse is not None:
+                    while boxes.mouse_commands:
+                        mouse.command(boxes.mouse_commands.pop(0))
+                    image, events = mouse.apply(frame, hands, time.monotonic())
             else:
                 boxes.gesture(hands)
                 with boxes.lock:
@@ -604,6 +626,8 @@ def main():
         pass
     finally:
         stop.set()
+        if mouse is not None:
+            mouse.release()
         # Yerel kitaplıklar hâlâ çalışırken kapanırsa çökebiliyor.
         tracking.join(timeout=2)
         if not args.stdin:

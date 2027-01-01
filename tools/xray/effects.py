@@ -1,5 +1,10 @@
 """El hareketleri ve efektler. Tüm çizimler bu dosyada üretilir."""
 
+import math
+import os
+import struct
+import subprocess
+import tempfile
 from collections import deque
 
 import cv2
@@ -13,6 +18,13 @@ GOLD, FIRE, CYAN = (40, 170, 255), (30, 110, 255), (255, 220, 90)
 ALL = ("ates", "muhur", "kure", "patlama", "simsek", "iz")
 
 
+def _up(p):
+    """İşaretten serçeye hangi parmaklar açık."""
+    return [float(np.linalg.norm(p[t] - p[0]))
+            > float(np.linalg.norm(p[t - 2] - p[0])) * 1.15
+            for t in (8, 12, 16, 20)]
+
+
 def classify(p):
     """'open', 'fist', 'pinch', 'point', 'thumb' veya None."""
     palm = float(np.linalg.norm(p[9] - p[0]))
@@ -22,7 +34,7 @@ def classify(p):
     def reach(a, b):
         return float(np.linalg.norm(p[a] - p[b]))
 
-    up = [reach(t, 0) > reach(t - 2, 0) * 1.15 for t in (8, 12, 16, 20)]
+    up = _up(p)
     thumb = reach(4, 17) > reach(3, 17) * 1.08 and reach(4, 5) > palm * 0.55
     if reach(4, 8) < palm * 0.28 and reach(8, 0) > palm * 1.15:
         return "pinch"
@@ -34,6 +46,8 @@ def classify(p):
         return "fist"
     if up == [True, False, False, False]:
         return "point"
+    if up == [True, True, False, False]:
+        return "two"
     return None
 
 
@@ -168,6 +182,50 @@ def skeleton(layer, hand):
         cv2.circle(layer, _xy(p), 3, CYAN, -1, cv2.LINE_AA)
 
 
+# Hareket → (başlangıç Hz, bitiş Hz, süre)
+TONES = {"open": (220, 660, 0.25), "pinch": (880, 1320, 0.18),
+         "point": (1200, 700, 0.12), "burst": (160, 40, 0.5),
+         "two": (520, 780, 0.15), "thumb": (660, 990, 0.2)}
+
+
+def tone(start, end, seconds, rate=22050):
+    """Kayan bir sesi WAV baytları olarak üretir."""
+    n = int(rate * seconds)
+    t = np.arange(n) / rate
+    freq = np.linspace(start, end, n)
+    wave = np.sin(2 * math.pi * np.cumsum(freq) / rate)
+    wave *= np.minimum(1, (n - np.arange(n)) / (n * 0.4)) * np.minimum(1, t * 80)
+    data = (wave * 9000).astype(np.int16).tobytes()
+    return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + len(data), b"WAVE",
+                       b"fmt ", 16, 1, 1, rate, rate * 2, 2, 16, b"data",
+                       len(data)) + data
+
+
+class Sounds:
+    """Efekt sesleri `aplay` ile çalınır; yoksa sessiz kalır."""
+
+    def __init__(self):
+        self.files, self.quiet_until, self.playing = {}, 0.0, None
+
+    def play(self, name, now):
+        if name not in TONES or now < self.quiet_until:
+            return
+        self.quiet_until = now + 0.3
+        try:
+            if name not in self.files:
+                fd, path = tempfile.mkstemp(suffix=".wav", prefix="mami-")
+                os.write(fd, tone(*TONES[name]))
+                os.close(fd)
+                self.files[name] = path
+            if self.playing is not None:
+                self.playing.poll()
+            self.playing = subprocess.Popen(
+                ["aplay", "-q", self.files[name]],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
+
 class Track:
     def __init__(self, hand, now):
         self.wrist = hand[0]
@@ -175,6 +233,7 @@ class Track:
         self.since = now
         self.fist_at = -10.0
         self.fired = False
+        self.start = None  # açık elin kayma başlangıcı: (x, an)
 
 
 class Effects:
@@ -187,6 +246,32 @@ class Effects:
         self.enabled = set(ALL)
         self.power = 0.0  # arka planı karartma miktarı
         self.last = None
+        self.sounds = None  # yardımcı program bağlar; testte sessiz
+        self.quiet_until = 0.0
+
+    def _sound(self, name, now):
+        if self.sounds is not None and "ses" in self.enabled:
+            self.sounds.play(name, now)
+
+    def _command(self, gesture, track, hand, now, events):
+        """Hareket komutları: müzik ve ekran görüntüsü."""
+        if "komut" not in self.enabled or now < self.quiet_until:
+            return
+        act = None
+        if gesture in ("thumb", "two") and not track.fired \
+                and now - track.since > 1.0:
+            track.fired = True
+            act = "playpause" if gesture == "thumb" else "screenshot"
+        elif gesture == "open":
+            x = float(hand[9][0]) / SIZE
+            if track.start is None or now - track.start[1] > 0.45:
+                track.start = (x, now)
+            elif abs(x - track.start[0]) > 0.3:
+                act = "next" if x > track.start[0] else "previous"
+                track.start = None
+        if act:
+            self.quiet_until = now + 1.5
+            events.append("act " + act)
 
     def _match(self, hands, now):
         """Her eli önceki karedeki en yakın elle eşler."""
@@ -219,10 +304,14 @@ class Effects:
                         and "patlama" in self.enabled):
                     self.particles.emit(centre, 260, 520, 1.1, (120, 220, 255),
                                         gravity=260)
+                    self._sound("burst", now)
+                else:
+                    self._sound(gesture, now)
                 track.gesture, track.since, track.fired = gesture, now, False
             if gesture == "fist" and not track.fired and now - track.since > 0.7:
                 track.fired = True
                 events.append("mute")
+            self._command(gesture, track, hand, now, events)
             seen.setdefault(gesture, []).append((hand, centre, palm))
 
         opened = seen.get("open", [])

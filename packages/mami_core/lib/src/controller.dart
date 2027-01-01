@@ -6,6 +6,7 @@ import 'documents.dart';
 import 'backup.dart';
 import 'gemini.dart';
 import 'history.dart';
+import 'providers.dart';
 import 'news.dart';
 import 'models.dart';
 import 'offline.dart';
@@ -75,6 +76,15 @@ class AssistantController {
 
   /// Özetteki haber başlıkları; boşsa özet habersizdir.
   NewsService? news;
+
+  /// Okunmamış mailler; ayarlanmamışsa null döner.
+  Future<String?> Function()? readMail;
+
+  /// Metni (ya da ek dosyayı) yazıcıya gönderir.
+  Future<String> Function(String text, Attachment? file)? printer;
+
+  /// Seçiliyse sohbet yanıtı Gemini yerine bu servisten alınır.
+  Future<AltModel?> Function()? altModel;
 
   /// Haber verilip henüz okunmamış bildirimler ("oku" bunları okur).
   final unread = <({String app, String title, String text, bool message})>[];
@@ -215,6 +225,15 @@ class AssistantController {
 
     try {
       final said = fixTurkish(text);
+      if (attachment != null &&
+          printer != null &&
+          parseCommand(said, now()) is PrintCommand) {
+        reply.text = await printer!('', attachment);
+        chat.messages.add(reply);
+        if (generation == _generation) setState(AssistantState.idle);
+        await stores.chats.save();
+        return;
+      }
       if (attachment == null &&
           unread.isNotEmpty &&
           RegExp(r'^(oku|bildirimi oku)[.!]?$').hasMatch(trLower(said))) {
@@ -262,7 +281,9 @@ class AssistantController {
                 ? camera!(ask)
                 : await _runCommand(command!);
         reply.isPrivate = command is ReadNotificationsCommand ||
-            (command is BriefingCommand && notifications != null);
+            command is MailCommand ||
+            (command is BriefingCommand &&
+                (notifications != null || readMail != null));
         if (generation != _generation) return;
         chat.messages.add(reply);
       } else {
@@ -369,6 +390,18 @@ class AssistantController {
               '"şehrim Ankara" diye kaydedin.';
         }
         return weather.report(places, tomorrow: tomorrow);
+      case MailCommand():
+        return await readMail?.call() ??
+            'Mail ayarlı değil. Ayarlar > Mail bölümünü doldurun.';
+      case PrintCommand():
+        final print = printer;
+        if (print == null) return 'Bu cihazda yazdırma yok.';
+        final last = current?.messages.reversed
+            .where((m) =>
+                m.role == Role.assistant && !m.isError && m.text.isNotEmpty)
+            .firstOrNull;
+        if (last == null) return 'Yazdırılacak bir yanıt yok.';
+        return print(last.text, null);
       case ReadNotificationsCommand(:final messagesOnly):
         return _readNotifications(messagesOnly);
       case BriefingCommand():
@@ -476,6 +509,7 @@ class AssistantController {
     final tasks = stores.tasks.items.where((t) => !t.done).toList();
     final headlines = await news?.headlines() ?? const <String>[];
     final read = await notifications?.call();
+    final mail = await readMail?.call();
     return [
       '${today.hour < 12 ? 'Günaydın' : 'Merhaba'} efendim. Saat '
           '${trTime(today)}, bugün ${trDate(today)}.',
@@ -499,6 +533,7 @@ class AssistantController {
         'Bildirimler:\n${[
           for (final n in read.take(5)) '• ${n.app}, ${n.title}: ${n.text}'
         ].join('\n')}',
+      if (mail != null) mail,
       if (headlines.isNotEmpty)
         'Günün haberleri:\n${[for (final h in headlines) '• $h'].join('\n')}',
     ].join('\n');
@@ -818,6 +853,17 @@ class AssistantController {
     final contents = await buildContents(chat);
     await _lookUp(chat, contents, reply);
     if (generation != _generation) return;
+    final alt = await altModel?.call();
+    // Dosya ve görüntüler her zaman Gemini'ye gider.
+    if (alt != null &&
+        !chat.messages.any((m) => m != reply && m.attachment != null)) {
+      final text = await altChat(alt, altMessages(contents, systemPrompt()));
+      if (generation != _generation) return;
+      reply.text += text;
+      onText();
+      onChange();
+      return;
+    }
     final key = await apiKey();
     // Araç döngüsü sınırlıdır; ücretsiz kota tükenmesin.
     for (var round = 0; round < 4; round++) {

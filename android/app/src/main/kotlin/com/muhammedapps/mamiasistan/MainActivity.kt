@@ -35,6 +35,10 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import android.print.PrintManager
+import android.text.TextUtils
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
@@ -48,6 +52,30 @@ class MainActivity : FlutterActivity() {
         "contacts" to Manifest.permission.READ_CONTACTS,
     )
     private var pendingPermissions: MethodChannel.Result? = null
+
+    private var printView: WebView? = null
+
+    /** Android'in yazdırma ekranı (Wi-Fi yazıcılar sistemden bulunur). */
+    private fun printText(text: String, result: MethodChannel.Result) {
+        val view = WebView(this)
+        view.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, url: String) {
+                getSystemService(PrintManager::class.java)
+                    .print("MAMI", v.createPrintDocumentAdapter("MAMI"), null)
+                printView = null
+            }
+        }
+        val escaped = TextUtils.htmlEncode(text)
+        view.loadDataWithBaseURL(
+            null,
+            "<pre style=\"white-space:pre-wrap;font:14px sans-serif\">$escaped</pre>",
+            "text/html",
+            "utf-8",
+            null,
+        )
+        printView = view
+        result.success(null)
+    }
 
     /** Parmak izi sorar; yalnızca başarılı okumada true döner. */
     private fun authenticate(result: MethodChannel.Result) {
@@ -240,6 +268,13 @@ class MainActivity : FlutterActivity() {
                     result.error("assist", e.message, null)
                 }
                 else -> result.notImplemented()
+            }
+        }
+        MethodChannel(messenger, "mami/print").setMethodCallHandler { call, result ->
+            if (call.method == "text") {
+                printText(call.arguments as? String ?: "", result)
+            } else {
+                result.notImplemented()
             }
         }
         MethodChannel(messenger, "mami/biometric").setMethodCallHandler { call, result ->

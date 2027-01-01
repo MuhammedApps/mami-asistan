@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.16.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.17.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -127,6 +127,19 @@ Tailscale ayrı bir hizmettir; iki cihazda da açık olmalıdır.
 - Telefon bilgisayarla aynı yerel ağda olmalıdır; Tailscale üzerinden çalışmaz.
 - QR kodu bu sürümle yeniden taranmalıdır.
 - Her donanım desteklemez, özellikle Wi-Fi'da ve tamamen kapalı dizüstülerde.
+
+### Fare modu, küçük pencere, mail, yazıcı
+
+- `fare modunu aç`: el ile imleç (yalnız bilgisayar). Kurulumdan sonra bir kez
+  yeniden başlatın. Paket, oturumdaki kullanıcıya `/dev/uinput` erişimi verir.
+  Sesle: `tıkla`, `sağ tıkla`, `çift tıkla`, `aşağı kaydır`.
+- Efekt kipinde **Hareketle komut** açılınca müzik ve ekran görüntüsü.
+- Kitap kipinde PDF kitap (poppler) ve **Klasikleri ekle**.
+- Ayarlar > Mail: `maillerimi oku` (yalnız gönderen ve konu).
+- `yazdır`: bilgisayarda CUPS (`sudo pacman -S cups avahi`,
+  `sudo systemctl enable --now cups avahi-daemon`, yazıcıyı sistem
+  ayarlarından ekleyin); telefonda Android yazdırma ekranı.
+- Ayarlar > Diğer AI servisi: Groq ya da Grok (ücretli).
 
 ### Özet, bildirim ve yan tuş
 

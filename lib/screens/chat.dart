@@ -210,6 +210,9 @@ class _Modes extends StatelessWidget {
     return Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
       chip(Icons.graphic_eq, 'Canlı sohbet', app.live, app.setLive),
       chip(Icons.edit_note, 'Yazma', app.writing, app.setWriting),
+      if (Platform.isLinux)
+        chip(Icons.picture_in_picture_alt, 'Küçük pencere', app.mini,
+            app.setMini),
       if (app.live) ...[
         chip(Icons.videocam_outlined, 'Görüntülü', app.view == LiveView.camera,
             (on) => app.setView(on ? LiveView.camera : LiveView.none)),
