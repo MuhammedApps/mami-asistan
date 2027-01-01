@@ -764,8 +764,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> removePortrait() async {
-    settings.portrait = '';
+  Future<List<int>> loadPortrait() async {
+    if (settings.portrait.isNotEmpty) return captures.read(settings.portrait);
+    final data = await rootBundle.load('assets/portre.webp');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+
+  Future<void> setPortrait(String value) async {
+    settings.portrait = value;
     await settings.save();
     notifyListeners();
   }

@@ -62,7 +62,8 @@ class Settings {
   /// Kamera penceresinin seçilen boyutu; 0: otomatik.
   double cameraSize = 0;
 
-  /// Kürenin yanındaki portre: cihazdaki görsel ('' ise kapalı).
+  /// Kürenin yanındaki portre: '' uygulamayla gelen, 'off' kapalı, yoksa
+  /// cihazdan seçilen görsel.
   String portrait = '';
 
   /// Bilgisayarda: telefonun parmak iziyle kilit açmasına izin.

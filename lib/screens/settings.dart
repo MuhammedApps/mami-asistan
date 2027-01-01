@@ -452,7 +452,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
       block('PORTRE', [
         Text(
-            'Kürenin yanında gösterilir. Görsel cihazınızda şifreli kalır. '
+            'Kürenin yanında gösterilir. Seçtiğiniz görsel cihazda şifreli kalır. '
             '6 kareli (3×2) görsel seçerseniz konuşurken canlanır.',
             style: TextStyle(color: MamiColors.muted, fontSize: 12)),
         Wrap(spacing: 8, children: [
@@ -460,7 +460,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: app.pickPortrait, child: const Text('Görsel seç')),
           if (s.portrait.isNotEmpty)
             TextButton(
-                onPressed: app.removePortrait, child: const Text('Kaldır')),
+                onPressed: () => app.setPortrait(''),
+                child: const Text('Varsayılan')),
+          if (s.portrait != 'off')
+            TextButton(
+                onPressed: () => app.setPortrait('off'),
+                child: const Text('Gizle')),
         ]),
       ]),
       if (app.wake != null)

@@ -40,17 +40,17 @@ class ChatScreen extends StatelessWidget {
         final preview = app.live &&
             app.view == LiveView.camera &&
             Platform.isAndroid;
-        final orb = portrait.isEmpty && !preview
+        final orb = portrait == 'off' && !preview
             ? globe
             : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (portrait.isNotEmpty)
+                if (portrait != 'off')
                   Padding(
                     padding: const EdgeInsets.all(6),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 190),
                       child: Portrait(
                           key: ValueKey(portrait),
-                          load: () => app.captures.read(portrait),
+                          load: app.loadPortrait,
                           state: app.controller.state),
                     ),
                   ),
