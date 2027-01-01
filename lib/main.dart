@@ -18,6 +18,7 @@ import 'services/own_voice.dart';
 import 'services/permissions.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
+import 'services/whisper.dart';
 import 'services/wake.dart';
 import 'theme.dart';
 import 'widgets/dialogs.dart';
@@ -96,6 +97,10 @@ Future<AppState> createState(Directory dir) async {
     } catch (_) {}
   }
   if (android) controller.notifications = AndroidDevice.notifications;
+  final deepModel = DeepModel(
+      Directory('${dir.path}/whisper'));
+  final deepRecognizer = DeepRecognizer(deepModel);
+  controller.locate = () async => settings.locationCity;
   final captures =
       CaptureService(Directory('${dir.path}/dosyalar'), vault: vault);
   // Eski sürümden kalan şifresiz dosyalar açılışı bekletmeden şifrelenir.
@@ -113,7 +118,15 @@ Future<AppState> createState(Directory dir) async {
         captures: captures,
         secret: SecureKeyStore('link_secret'),
         baseFile: File('${dir.path}/eslesme_temel.json')),
-    voice: SwitchingVoiceInput(
+    voice: DeepVoiceInput(
+        () => settings.deepListening && deepModel.installed,
+        PcmVoiceInput(
+            (wav) async => tidyTranscript(
+                await deepRecognizer.transcribe(wav),
+                controller.stores.commands.items.map((c) => c.phrase)),
+            android ? androidMic : linuxMic,
+            maxSeconds: 28),
+        SwitchingVoiceInput(
         () async {
           if (!settings.ownEngine) return true;
           if (!settings.strongListening) return false;
@@ -128,8 +141,10 @@ Future<AppState> createState(Directory dir) async {
         OwnVoiceInput(wake),
         android
             ? AndroidVoiceInput()
-            : LinuxVoiceInput(controller.transcribe)),
+            : PcmVoiceInput(controller.transcribe, linuxMic))),
   );
+  state.deepModel = deepModel;
+  state.deepRecognizer = deepRecognizer;
   state.mailPassword = SecureKeyStore('mail_password');
   state.altKeys = {
     for (final name in altProviders.keys) name: SecureKeyStore('${name}_key')

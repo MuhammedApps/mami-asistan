@@ -206,6 +206,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: TextStyle(color: MamiColors.muted, fontSize: 12)),
       ]),
       block('SESLİ AYARLAR', [
+        if (app.deepModel != null) ...[
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Güçlü çevrim dışı dinleme (Whisper)'),
+              subtitle: Text(app.deepModel!.installed
+                  ? 'Mikrofon düğmesi ve komutlar cihazda, internetsiz tanınır.'
+                  : 'Önce modeli indirin (yaklaşık 380 MB, bir kez; Wi-Fi '
+                      'önerilir).'),
+              value: s.deepListening && app.deepModel!.installed,
+              onChanged: app.deepModel!.installed
+                  ? (v) => _change(app, (s) => s.deepListening = v)
+                  : null),
+          if (app.modelProgress != null) ...[
+            LinearProgressIndicator(value: app.modelProgress),
+            Text('İndiriliyor: %${(app.modelProgress! * 100).floor()}'),
+          ] else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: app.deepModel!.installed
+                  ? TextButton.icon(
+                      onPressed: app.deleteModel,
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Modeli sil'))
+                  : FilledButton.icon(
+                      onPressed: app.downloadModel,
+                      icon: const Icon(Icons.download),
+                      label: const Text('Modeli indir')),
+            ),
+        ],
+        if (Platform.isAndroid)
+          ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.location_on_outlined),
+              title: const Text('Konumdan şehrimi bul'),
+              subtitle: Text(s.locationCity.isEmpty
+                  ? 'Yaklaşık konum izni ister; hava durumu için kullanılır.'
+                  : 'Son bulunan: ${s.locationCity}'),
+              onTap: () async {
+                await app.findCity();
+                if (mounted) setState(() {});
+              }),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Güçlü dinleme (internet)'),

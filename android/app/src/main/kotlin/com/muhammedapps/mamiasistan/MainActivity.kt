@@ -20,7 +20,16 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.location.Address
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
@@ -43,6 +52,61 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 
+/** Güçlü çevrim dışı dinleme için 16 kHz, tek kanal, 16 bit ham ses. */
+private class Microphone : EventChannel.StreamHandler {
+    @Volatile
+    private var running = false
+    private var thread: Thread? = null
+
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+        val main = Handler(Looper.getMainLooper())
+        val size = maxOf(
+            AudioRecord.getMinBufferSize(
+                16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+            ),
+            6400,
+        )
+        val record = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                16000,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                size,
+            )
+        } catch (e: SecurityException) {
+            events.error("mic", "Mikrofon izni yok.", null)
+            return
+        }
+        if (record.state != AudioRecord.STATE_INITIALIZED) {
+            record.release()
+            events.error("mic", "Mikrofon açılamadı; izni kontrol edin.", null)
+            return
+        }
+        running = true
+        thread = Thread {
+            val buffer = ByteArray(3200)
+            try {
+                record.startRecording()
+                while (running) {
+                    val count = record.read(buffer, 0, buffer.size)
+                    if (count <= 0) break
+                    val chunk = buffer.copyOf(count)
+                    main.post { if (running) events.success(chunk) }
+                }
+            } finally {
+                record.release()
+                if (running) main.post { events.endOfStream() }
+            }
+        }.also { it.start() }
+    }
+
+    override fun onCancel(arguments: Any?) {
+        running = false
+        thread = null
+    }
+}
+
 /** Cihaz işlemleri. Kullanıcı onayı Dart tarafında alınır. */
 class MainActivity : FlutterActivity() {
     private val permissions = mapOf(
@@ -52,6 +116,90 @@ class MainActivity : FlutterActivity() {
         "contacts" to Manifest.permission.READ_CONTACTS,
     )
     private var pendingPermissions: MethodChannel.Result? = null
+
+    private var pendingMic: MethodChannel.Result? = null
+
+    /** Yalnızca mikrofon iznini ister. */
+    private fun microphone(result: MethodChannel.Result) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+        } else if (pendingMic == null) {
+            pendingMic = result
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC)
+        } else {
+            result.success(false)
+        }
+    }
+
+    private var pendingCity: MethodChannel.Result? = null
+
+    /** Yaklaşık konumdan il adı. İzin yalnızca [ask] true ise sorulur. */
+    private fun city(ask: Boolean, result: MethodChannel.Result) {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            locate(result)
+        } else if (ask && pendingCity == null) {
+            pendingCity = result
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), LOCATION)
+        } else {
+            result.error("denied", "Konum izni verilmedi.", null)
+        }
+    }
+
+    private fun locate(result: MethodChannel.Result) {
+        try {
+            val manager = getSystemService(LocationManager::class.java)
+            if (!manager.isLocationEnabled) {
+                result.error("off", "Telefonun konumu kapalı.", null)
+                return
+            }
+            val provider = listOf(
+                LocationManager.FUSED_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.GPS_PROVIDER,
+            ).firstOrNull { it in manager.allProviders && manager.isProviderEnabled(it) }
+            if (provider == null) {
+                result.error("off", "Konum sağlayıcı yok.", null)
+                return
+            }
+            manager.getCurrentLocation(provider, null, mainExecutor) { current ->
+                val place = current ?: manager.getLastKnownLocation(provider)
+                if (place == null) {
+                    result.error("unknown", "Konum bulunamadı.", null)
+                } else {
+                    name(place, result)
+                }
+            }
+        } catch (e: SecurityException) {
+            result.error("denied", "Konum izni verilmedi.", null)
+        }
+    }
+
+    private fun name(place: Location, result: MethodChannel.Result) {
+        try {
+            Geocoder(this, Locale.forLanguageTag("tr-TR")).getFromLocation(
+                place.latitude,
+                place.longitude,
+                1,
+                object : Geocoder.GeocodeListener {
+                    override fun onGeocode(found: MutableList<Address>) {
+                        val a = found.firstOrNull()
+                        val city = a?.adminArea ?: a?.subAdminArea ?: a?.locality ?: ""
+                        runOnUiThread { result.success(city) }
+                    }
+
+                    override fun onError(message: String?) {
+                        runOnUiThread { result.error("unknown", "Şehir adı bulunamadı.", null) }
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            result.error("unknown", "Şehir adı bulunamadı.", null)
+        }
+    }
 
     private var printView: WebView? = null
 
@@ -116,6 +264,21 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, names, results)
+        if (code == MIC) {
+            pendingMic?.success(results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            pendingMic = null
+            return
+        }
+        if (code == LOCATION) {
+            val result = pendingCity ?: return
+            pendingCity = null
+            if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                locate(result)
+            } else {
+                result.error("denied", "Konum izni verilmedi.", null)
+            }
+            return
+        }
         if (code != REQUEST) return
         pendingPermissions?.success(permissionStatus())
         pendingPermissions = null
@@ -255,6 +418,7 @@ class MainActivity : FlutterActivity() {
             },
         )
         if (intent?.action == Intent.ACTION_ASSIST) assist = true
+        EventChannel(messenger, "mami/mic").setStreamHandler(Microphone())
         MethodChannel(messenger, "mami/assist").setMethodCallHandler { call, result ->
             when (call.method) {
                 "take" -> {
@@ -327,6 +491,8 @@ class MainActivity : FlutterActivity() {
                 val value = call.argument<String>("value").orEmpty()
                 try {
                     when (call.method) {
+                        "microphone" -> microphone(result)
+                        "city" -> city(value == "true", result)
                         "permissionStatus" -> result.success(permissionStatus())
                         "requestPermissions" -> {
                             val missing = permissions.values.filter {
@@ -447,6 +613,8 @@ class MainActivity : FlutterActivity() {
         const val REQUEST = 71
         const val SAVE = 72
         const val FOLDER = 73
+        const val LOCATION = 74
+        const val MIC = 75
     }
 
     private val frames = java.util.concurrent.Executors.newSingleThreadExecutor()

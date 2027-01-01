@@ -98,46 +98,55 @@ class AndroidVoiceInput implements VoiceInput {
   }
 }
 
-/// Linux: `arecord` ile ham ses kaydı alınır, Gemini yazıya döker.
-/// İnternet ve API anahtarı gerektirir.
-class LinuxVoiceInput implements VoiceInput {
-  LinuxVoiceInput(this.transcribe);
+/// Linux mikrofonu: `arecord` ile 16 kHz ham ses.
+Stream<List<int>> linuxMic() async* {
+  final Process process;
+  try {
+    process = await Process.start(
+        'arecord', ['-q', '-t', 'raw', '-f', 'S16_LE', '-r', '16000', '-c', '1']);
+  } on ProcessException {
+    throw VoiceException('"arecord" bulunamadı. alsa-utils paketini kurun.');
+  }
+  unawaited(process.stderr.drain<void>());
+  try {
+    yield* process.stdout;
+  } finally {
+    process.kill();
+  }
+}
+
+/// Ham ses kaydeder, susunca [transcribe] ile yazıya döker (Linux'ta Gemini,
+/// her iki platformda güçlü çevrim dışı motor).
+class PcmVoiceInput implements VoiceInput {
+  PcmVoiceInput(this.transcribe, this.mic, {this.maxSeconds = 60});
   final Future<String> Function(List<int> wav) transcribe;
+  final Stream<List<int>> Function() mic;
+  final int maxSeconds;
 
   static const rate = 16000;
-  Process? _process;
   bool _cancelled = false;
+  bool _stop = false;
 
   @override
   Future<String> listen({void Function(String)? onPartial}) async {
     _cancelled = false;
-    final Process process;
-    try {
-      process = await Process.start('arecord',
-          ['-q', '-t', 'raw', '-f', 'S16_LE', '-r', '$rate', '-c', '1']);
-    } on ProcessException {
-      throw VoiceException(
-          '"arecord" bulunamadı. alsa-utils paketini kurun.');
-    }
-    _process = process;
-    unawaited(process.stderr.drain<void>());
+    _stop = false;
     final pcm = BytesBuilder();
     final gate = SpeechGate();
-    await for (final chunk in process.stdout) {
+    await for (final chunk in mic()) {
       pcm.add(chunk);
       final level = rmsLevel(chunk);
       audioLevel.value = level;
       gate.add(level, chunk.length);
       const second = rate * 2;
-      // Konuşmadan sonra 0,8 sn sessizlik, hiç konuşma yoksa 8 sn, en çok 60 sn.
-      if ((gate.spoke && gate.silentBytes > second * 0.8) ||
+      // Konuşmadan sonra 0,8 sn sessizlik, hiç konuşma yoksa 8 sn.
+      if (_stop ||
+          (gate.spoke && gate.silentBytes > second * 0.8) ||
           (!gate.spoke && pcm.length > second * 8) ||
-          pcm.length > second * 60) {
-        process.kill();
+          pcm.length > second * maxSeconds) {
         break;
       }
     }
-    _process = null;
     audioLevel.value = 0;
     if (_cancelled) return '';
     if (pcm.isEmpty) {
@@ -151,12 +160,12 @@ class LinuxVoiceInput implements VoiceInput {
   }
 
   @override
-  Future<void> finish() async => _process?.kill();
+  Future<void> finish() async => _stop = true;
 
   @override
   Future<void> cancel() async {
     _cancelled = true;
-    _process?.kill();
+    _stop = true;
   }
 }
 

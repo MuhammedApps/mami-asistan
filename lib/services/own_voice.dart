@@ -32,6 +32,38 @@ class OwnVoiceInput implements VoiceInput {
   Future<void> cancel() async => wake.cancelDictation();
 }
 
+/// Güçlü çevrim dışı model indirilmiş ve açıksa onu kullanır; yoksa ya da hata
+/// verirse [fallback] devreye girer.
+class DeepVoiceInput implements VoiceInput {
+  DeepVoiceInput(this.useDeep, this.deep, this.fallback);
+  final bool Function() useDeep;
+  final VoiceInput deep, fallback;
+  VoiceInput? _active;
+  bool _cancelled = false;
+
+  @override
+  Future<String> listen({void Function(String partial)? onPartial}) async {
+    _cancelled = false;
+    if (useDeep()) {
+      try {
+        return await (_active = deep).listen(onPartial: onPartial);
+      } catch (_) {
+        if (_cancelled) return '';
+      }
+    }
+    return (_active = fallback).listen(onPartial: onPartial);
+  }
+
+  @override
+  Future<void> finish() async => _active?.finish();
+
+  @override
+  Future<void> cancel() async {
+    _cancelled = true;
+    await _active?.cancel();
+  }
+}
+
 /// Ayara göre kendi motorunu veya sistemin/Gemini'nin tanıyıcısını kullanır.
 /// Güçlü (internetli) tanıyıcı açıksa ve internet varsa onu, değilse MAMI'nin
 /// kendi motorunu kullanır. Güçlü tanıyıcı hata verirse de kendi motoruna döner.

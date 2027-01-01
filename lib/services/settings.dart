@@ -50,6 +50,13 @@ class Settings {
   /// İnternetli tanıyıcı ve daha güçlü yanıt modeli.
   bool strongListening = true;
 
+  /// İndirilen güçlü çevrim dışı model kullanılsın mı.
+  bool deepListening = true;
+
+  /// Konum izniyle bulunan şehir ve iznin bir kez sorulmuş olması.
+  String locationCity = '';
+  bool askedLocation = false;
+
   /// Sabah özeti, saati ("SS:DD") ve son okunduğu gün.
   bool briefing = false;
   String briefingTime = '08:00';
@@ -120,6 +127,9 @@ class Settings {
       ownEngine = j['ownEngine'] as bool? ?? true;
       ownVoice = j['ownVoice'] as bool? ?? true;
       strongListening = j['strongListening'] as bool? ?? true;
+      deepListening = j['deepListening'] as bool? ?? true;
+      locationCity = j['locationCity'] as String? ?? '';
+      askedLocation = j['askedLocation'] as bool? ?? false;
       continuous = j['continuous'] as bool? ?? true;
       briefing = j['briefing'] as bool? ?? false;
       final time = j['briefingTime'] as String? ?? '';
@@ -171,6 +181,9 @@ class Settings {
       'ownEngine': ownEngine,
       'ownVoice': ownVoice,
       'strongListening': strongListening,
+      'deepListening': deepListening,
+      'locationCity': locationCity,
+      'askedLocation': askedLocation,
       'continuous': continuous,
       'briefing': briefing,
       'briefingTime': briefingTime,

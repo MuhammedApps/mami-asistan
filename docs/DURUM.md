@@ -1,5 +1,14 @@
 # Durum: ne test edildi, ne eksik
 
+## 1.19.0: güçlü çevrim dışı dinleme ve konumdan şehir
+
+- Ayarlar > Sesli ayarlar > **Modeli indir** (yaklaşık 380 MB, bir kez). Sonrası internetsiz.
+- Yapay Türkçe sesle 40 kısa komutta birebir doğru: temiz seste 18, komut düzeltmesiyle 23;
+  gürültülü ve yankılı seste 12, düzeltmeyle 18. Uzun cümleler daha iyi anlaşılır.
+  Gerçek insan sesiyle ve gerçek cihazda henüz ölçülmedi.
+- "Hey MAMI" uyandırması hâlâ küçük Vosk modeliyle yapılır.
+- Şehir: telefonda yaklaşık konum izniyle; bilgisayarda GPS olmadığından internet adresinden tahmin.
+
 ## Doğrulama (29 Aralık 2026, sürüm 1.18.0)
 
 | Kontrol | Sonuç |

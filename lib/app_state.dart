@@ -16,6 +16,7 @@ import 'services/permissions.dart';
 import 'services/settings.dart';
 import 'services/voice.dart';
 import 'services/wake.dart';
+import 'services/whisper.dart';
 import 'theme.dart';
 import 'widgets/dialogs.dart';
 
@@ -87,7 +88,7 @@ class AppState extends ChangeNotifier {
   /// Uygulama konuşurken veya başka bir tanıyıcı mikrofonu kullanırken
   /// kendi motoru durur.
   bool get _enginePaused =>
-      micActive && (!settings.ownEngine || settings.strongListening);
+      micActive && (!settings.ownEngine || settings.strongListening || _deep);
 
   void _changed() {
     wake?.speaking = controller.state == AssistantState.speaking;
@@ -139,7 +140,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       await _say('Efendim');
       // Güçlü tanıyıcı açıksa komutu o dinler.
-      if (settings.strongListening) {
+      if (settings.strongListening || _deep) {
         wake?.detector.reset();
         await toggleMic();
       } else {
@@ -403,6 +404,76 @@ class AppState extends ChangeNotifier {
 
   /// Mail şifresi ve diğer servislerin anahtarları güvenli kasada.
   KeyStore? mailPassword;
+
+  /// Güçlü çevrim dışı dinleme modeli ve indirme durumu.
+  DeepModel? deepModel;
+  DeepRecognizer? deepRecognizer;
+  double? modelProgress;
+
+  bool get _deep =>
+      settings.deepListening && (deepModel?.installed ?? false);
+
+  Future<void> downloadModel() async {
+    final model = deepModel;
+    if (model == null || modelProgress != null) return;
+    modelProgress = 0;
+    notifyListeners();
+    var shown = 0;
+    try {
+      await model.download((p) {
+        modelProgress = p;
+        final percent = (p * 100).floor();
+        if (percent != shown) {
+          shown = percent;
+          notifyListeners();
+        }
+      });
+      settings.deepListening = true;
+      await settings.save();
+      toast('Güçlü dinleme hazır. Artık internetsiz de çalışır.');
+      unawaited(deepRecognizer?.warmUp());
+    } catch (e) {
+      toast('Model indirilemedi: $e');
+    } finally {
+      modelProgress = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteModel() async {
+    deepRecognizer?.dispose();
+    await deepModel?.delete();
+    notifyListeners();
+  }
+
+  static const _device = MethodChannel('mami/device');
+
+  /// Telefonda konumdan şehri bulur. [ask] kapalıyken izin penceresi açılmaz.
+  Future<String> _locate({bool ask = false}) async {
+    if (!Platform.isAndroid) return '';
+    try {
+      final city =
+          await _device.invokeMethod<String>('city', {'value': '$ask'}) ?? '';
+      if (city.isNotEmpty && city != settings.locationCity) {
+        settings.locationCity = city;
+        await settings.save();
+      }
+      return city;
+    } on PlatformException catch (e) {
+      if (ask) toast(e.message ?? 'Konum alınamadı.');
+    } catch (_) {}
+    return '';
+  }
+
+  Future<void> findCity() async {
+    final city = await _locate(ask: true);
+    if (city.isEmpty) return;
+    final saved = controller.userCity;
+    toast(saved.isEmpty || saved == city
+        ? 'Konumunuz: $city'
+        : 'Konumunuz $city. Kayıtlı şehriniz $saved kullanılmaya devam ediyor.');
+    await _updateWeather();
+  }
   Map<String, KeyStore>? altKeys;
 
   Future<void> _startMini() async {
@@ -418,8 +489,14 @@ class AppState extends ChangeNotifier {
   Set<String>? _seenNotifications;
 
   Future<void> _updateWeather() async {
-    var city = controller.userCity;
-    if (city.isEmpty) city = await controller.news?.city() ?? '';
+    // İzin bir kez sorulur; sonra yalnızca verilmişse konum güncellenir.
+    final ask = !settings.askedLocation;
+    if (ask && Platform.isAndroid) {
+      settings.askedLocation = true;
+      await settings.save();
+    }
+    await _locate(ask: ask);
+    final city = await controller.currentCity();
     if (city.isEmpty) return;
     final now = await controller.weather.brief(city);
     placeWeather = now.isEmpty ? city : '$city · $now';
@@ -489,6 +566,7 @@ class AppState extends ChangeNotifier {
     _checkReminders();
     applyWake();
     _updateWeather();
+    if (_deep) unawaited(deepRecognizer?.warmUp());
     checkAssist();
     _checkNotifications();
     _timers
@@ -694,7 +772,8 @@ class AppState extends ChangeNotifier {
     micActive = true;
     partial = '';
     // Güçlü veya sistem tanıyıcısı mikrofonu kullanacaksa kendi motoru durur.
-    await wake?.pause(!settings.ownEngine || settings.strongListening);
+    await wake
+        ?.pause(!settings.ownEngine || settings.strongListening || _deep);
     controller.setState(AssistantState.listening);
     var heard = '';
     try {

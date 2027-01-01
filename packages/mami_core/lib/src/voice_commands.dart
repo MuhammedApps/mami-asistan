@@ -293,3 +293,30 @@ String? stripPhonePrefix(String text) {
   final rest = text.substring(m.end).trim();
   return rest.isEmpty ? null : rest;
 }
+
+/// Sık kullanılan sesli komutlar; tanıyıcının küçük yanlışlarını düzeltmek için.
+/// Zıt komutlar ("aç"/"kapat") birlikte bulunur ki biri ötekine çevrilmesin.
+const speechCommands = [
+  'bilgisayarı aç', 'bilgisayarı kapat', 'bilgisayarı kilitle',
+  'kilit ekranını aç', 'kamerayı aç', 'kamerayı kapat', 'fare modunu aç',
+  'fare modunu kapat', 'sohbet modunu aç', 'sohbet modunu kapat', 'feneri aç',
+  'feneri kapat', 'sesi aç', 'sesi kıs', 'sesi kapat', 'müziği aç',
+  'müziği durdur', 'müziği kapat', 'saat kaç', 'bugün hava nasıl',
+  'haberleri özetle', 'özet geç', 'son gelen maili oku',
+  'bildirimleri oku', 'görevlerimi listele', 'ekran görüntüsü al', //
+];
+
+/// Whisper'ın sessizlikte uydurduğu bilinen cümleler.
+const _phantoms = [
+  'altyazi', 'altyazi mk', 'altyazi m k', 'izlediginiz icin tesekkurler',
+  'izlediginiz icin tesekkur ederim', 'abone olmayi unutmayin', //
+];
+
+/// Çevrim dışı tanıyıcının çıktısını temizler: uydurmaları atar, kısa ve bir
+/// komuta çok benzeyen cümleyi o komuta çevirir; diğerlerini aynen bırakır.
+String tidyTranscript(String heard, [Iterable<String> extra = const []]) {
+  final plain = normalizeSpeech(heard);
+  if (plain.isEmpty || _phantoms.contains(plain)) return '';
+  if (plain.split(' ').length > 6) return heard.trim();
+  return matchPhrase(heard, [...extra, ...speechCommands]) ?? heard.trim();
+}

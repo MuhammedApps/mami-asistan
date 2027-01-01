@@ -35,6 +35,16 @@ jobs:
           export MAMI_VOSK_MODEL="$RUNNER_TEMP/models/model-tr"
           export MAMI_TEST_WAV="$RUNNER_TEMP/deneme.wav"
           cd packages/mami_core && dart pub get && dart test test/engine_test.dart
+      - name: Güçlü dinleme modelini gerçek adresinden indirip dene
+        run: |
+          base=https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main
+          mkdir -p "$RUNNER_TEMP/whisper"
+          for f in small-encoder.int8.onnx small-decoder.int8.onnx small-tokens.txt; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/whisper/$f" "$base/$f"
+          done
+          ls -l "$RUNNER_TEMP/whisper"
+          "$RUNNER_TEMP/venv/bin/python" tools/smoke_deep.py \
+            "$RUNNER_TEMP/whisper" "$RUNNER_TEMP/deneme.wav"
       - run: flutter analyze --no-fatal-infos
       - name: Arayüz testleri
         run: flutter test

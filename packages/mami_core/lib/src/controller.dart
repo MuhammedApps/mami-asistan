@@ -384,7 +384,7 @@ class AssistantController {
         return 'Beni $developerName adında bir genç geliştirdi. '
             'Beni geliştirenin web sitesi bu: $developerSite';
       case WeatherCommand(:final cities, :final tomorrow):
-        final places = cities.isNotEmpty ? cities : [userCity];
+        final places = cities.isNotEmpty ? cities : [await currentCity()];
         if (places.first.isEmpty) {
           return 'Hangi şehir? "Ankara\'da hava nasıl" deyin ya da bir kez '
               '"şehrim Ankara" diye kaydedin.';
@@ -510,13 +510,14 @@ class AssistantController {
     final headlines = await news?.headlines() ?? const <String>[];
     final read = await notifications?.call();
     final mail = await readMail?.call();
+    final city = await currentCity();
     return [
       '${today.hour < 12 ? 'Günaydın' : 'Merhaba'} efendim. Saat '
           '${trTime(today)}, bugün ${trDate(today)}.',
-      if (userCity.isEmpty)
+      if (city.isEmpty)
         'Hava için "şehrim Ankara" gibi şehrinizi kaydedin.'
       else
-        await weather.report([userCity]),
+        await weather.report([city]),
       if (reminders.isEmpty)
         'Bugün için hatırlatıcınız yok.'
       else
@@ -626,6 +627,17 @@ class AssistantController {
 
   String get userName => _fact(_namePrefix);
   String get userCity => _fact(_cityPrefix);
+
+  /// Konum izniyle bulunan şehir (yoksa boş).
+  Future<String> Function()? locate;
+
+  /// Kullanıcının söylediği şehir; yoksa konumdaki, o da yoksa IP tahmini.
+  Future<String> currentCity() async {
+    if (userCity.isNotEmpty) return userCity;
+    final located = await locate?.call() ?? '';
+    if (located.isNotEmpty) return located;
+    return await news?.city() ?? '';
+  }
 
   Future<void> _setFact(String prefix, String value) async {
     stores.memory.items
