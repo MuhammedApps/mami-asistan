@@ -8,6 +8,7 @@ import '../services/autostart.dart';
 import '../services/backup_files.dart';
 import '../services/permissions.dart';
 import '../services/settings.dart';
+import '../services/own_voice.dart';
 import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
@@ -49,7 +50,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onResume: () => _loadPermissions(permissionStatus()));
     }
     final app = AppScope.of(context);
-    final speaker = app.controller.speaker;
+    var speaker = app.controller.speaker;
+    if (speaker is EchoGuard) speaker = speaker.inner;
+    if (speaker is OwnSpeaker) speaker = speaker.system;
     if (speaker is AndroidSpeaker) {
       speaker.turkishVoices().then((v) {
         if (mounted) setState(() => _voices = v);
@@ -493,8 +496,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
       block('PORTRE', [
         Text(
-            'Kürenin yanında gösterilir. Seçtiğiniz görsel cihazda şifreli kalır. '
-            '6 kareli (3×2) görsel seçerseniz konuşurken canlanır.',
+            'İsterseniz kürenin yanında kendi resminiz gösterilir; seçtiğiniz '
+            'görsel cihazda şifreli kalır.',
             style: TextStyle(color: MamiColors.muted, fontSize: 12)),
         Wrap(spacing: 8, children: [
           OutlinedButton(
@@ -502,11 +505,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (s.portrait.isNotEmpty)
             TextButton(
                 onPressed: () => app.setPortrait(''),
-                child: const Text('Varsayılan')),
-          if (s.portrait != 'off')
-            TextButton(
-                onPressed: () => app.setPortrait('off'),
-                child: const Text('Gizle')),
+                child: const Text('Kaldır')),
         ]),
       ]),
       if (app.wake != null)
@@ -585,6 +584,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
           selected: {s.lightTheme},
           onSelectionChanged: (v) => app.setLightTheme(v.first),
         ),
+        const SizedBox(height: 10),
+        const Text('Renk'),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final c in const [
+            ('mavi', 'Mavi', Color(0xFF2F80FF)),
+            ('kirmizi', 'Kırmızı', Color(0xFFE53945)),
+            ('siyah', 'Siyah', Color(0xFF111111)),
+            ('pembe', 'Pembe', Color(0xFFEC4899)),
+          ])
+            ChoiceChip(
+                avatar: CircleAvatar(backgroundColor: c.$3),
+                showCheckmark: false,
+                label: Text(c.$2),
+                selected: s.accent == c.$1,
+                onSelected: (_) => app.setAccent(c.$1)),
+        ]),
+        if (s.accent == 'pembe' && app.femaleModel != null) ...[
+          const SizedBox(height: 8),
+          Text(
+              app.femaleModel!.installed
+                  ? 'MAMI kadın sesiyle konuşuyor.'
+                  : 'Pembede kadın sesi kullanılır. Çevrim dışı doğal ses için '
+                      'indirin (yaklaşık 145 MB, bir kez). İndirilene kadar '
+                      'cihazın sesi kullanılır.',
+              style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+          if (app.femaleProgress != null) ...[
+            LinearProgressIndicator(value: app.femaleProgress),
+            Text('İndiriliyor: %${(app.femaleProgress! * 100).floor()}'),
+          ] else if (!app.femaleModel!.installed)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                    onPressed: app.downloadFemaleVoice,
+                    icon: const Icon(Icons.download),
+                    label: const Text('Kadın sesini indir'))),
+        ],
         const SizedBox(height: 10),
         const Text('Animasyonlar (eski bilgisayarda "Az" veya "Kapalı")'),
         const SizedBox(height: 6),

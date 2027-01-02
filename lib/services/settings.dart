@@ -69,9 +69,12 @@ class Settings {
   /// Kamera penceresinin seçilen boyutu; 0: otomatik.
   double cameraSize = 0;
 
-  /// Kürenin yanındaki portre: '' uygulamayla gelen, 'off' kapalı, yoksa
+  /// Kürenin yanındaki portre: '' yok (varsayılan), yoksa
   /// cihazdan seçilen görsel.
   String portrait = '';
+
+  /// Renk: mavi, kirmizi, siyah, pembe. Pembede kadın sesi kullanılır.
+  String accent = 'mavi';
 
   /// Bilgisayarda: telefonun parmak iziyle kilit açmasına izin.
   bool allowUnlock = false;
@@ -140,6 +143,8 @@ class Settings {
           (j['strongAnswers'] as bool? ?? false);
       cameraSize = (j['cameraSize'] as num? ?? 0).toDouble();
       portrait = j['portrait'] as String? ?? '';
+      if (portrait == 'off') portrait = '';
+      accent = j['accent'] as String? ?? 'mavi';
       allowUnlock = j['allowUnlock'] as bool? ?? false;
       announce = j['announce'] as bool? ?? true;
       autostartSet = j['autostartSet'] as bool? ?? false;
@@ -191,6 +196,7 @@ class Settings {
       'strongAnswers': strongAnswers,
       'cameraSize': cameraSize,
       'portrait': portrait,
+      'accent': accent,
       'allowUnlock': allowUnlock,
       'announce': announce,
       'autostartSet': autostartSet,

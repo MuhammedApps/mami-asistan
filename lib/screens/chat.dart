@@ -40,10 +40,10 @@ class ChatScreen extends StatelessWidget {
         final preview = app.live &&
             app.view == LiveView.camera &&
             Platform.isAndroid;
-        final orb = portrait == 'off' && !preview
+        final orb = portrait.isEmpty && !preview
             ? globe
             : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (portrait != 'off')
+                if (portrait.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.all(6),
                     child: ConstrainedBox(
@@ -240,7 +240,7 @@ class ControlButtons extends StatelessWidget {
           message: label,
           child: Material(
             color: big
-                ? (active ? const Color(0xFF8A1F2B) : const Color(0xFF0E5C8C))
+                ? (active ? const Color(0xFF8A1F2B) : MamiColors.tint(const Color(0xFF0E5C8C)))
                 : MamiColors.card,
             shape: CircleBorder(
                 side: BorderSide(

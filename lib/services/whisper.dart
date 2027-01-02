@@ -14,16 +14,19 @@ const _base =
 /// Güçlü çevrim dışı dinleme modeli (OpenAI Whisper "small", int8).
 /// Bir kez indirilir; sonrası tamamen cihazda, internetsiz çalışır.
 class DeepModel {
-  DeepModel(this.directory);
+  DeepModel(this.directory, {this.base = _base, this.files = whisperFiles});
   final Directory directory;
+  final String base;
 
   /// Dosya adı → yaklaşık boyut (ilerleme çubuğu ve sağlamlık denetimi için).
-  static const files = {
+  final Map<String, int> files;
+
+  static const whisperFiles = {
     'small-encoder.int8.onnx': 112442483,
     'small-decoder.int8.onnx': 262226114,
     'small-tokens.txt': 816730,
   };
-  static int get totalBytes => files.values.fold(0, (a, b) => a + b);
+  int get totalBytes => files.values.fold(0, (a, b) => a + b);
 
   File _file(String name) => File('${directory.path}/$name');
 
@@ -44,7 +47,7 @@ class DeepModel {
           before += entry.value;
           continue;
         }
-        final request = await client.getUrl(Uri.parse('$_base/${entry.key}'));
+        final request = await client.getUrl(Uri.parse('$base/${entry.key}'));
         final response = await request.close();
         if (response.statusCode != 200) {
           throw VoiceException('Model indirilemedi (${response.statusCode}).');
@@ -80,6 +83,21 @@ class DeepModel {
     if (await directory.exists()) await directory.delete(recursive: true);
   }
 }
+
+/// Kadın sesi: Supertonic 3 (Open RAIL-M), Türkçe konuşur, cihazda çalışır.
+DeepModel femaleVoiceModel(Directory directory) => DeepModel(directory,
+    base: 'https://huggingface.co/csukuangfj2/'
+        'sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/'
+        'cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4',
+    files: const {
+      'duration_predictor.int8.onnx': 3700147,
+      'text_encoder.int8.onnx': 36416150,
+      'vector_estimator.int8.onnx': 78400833,
+      'vocoder.int8.onnx': 25991073,
+      'tts.json': 8253,
+      'unicode_indexer.bin': 262144,
+      'voice.bin': 517168,
+    });
 
 /// Whisper'ı ayrı iş parçacığında çalıştırır; model bir kez yüklenir.
 class DeepRecognizer {

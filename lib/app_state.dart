@@ -56,7 +56,8 @@ class AppState extends ChangeNotifier {
     this.wake,
   }) {
     MamiColors.light = settings.lightTheme;
-    themeLight.value = settings.lightTheme;
+    MamiColors.accent = settings.accent;
+    look.value = '${settings.lightTheme}/${settings.accent}';
     controller.onChange = _changed;
     controller.printer = printText;
     controller.readMail = readMail;
@@ -75,14 +76,52 @@ class AppState extends ChangeNotifier {
   final WakeListener? wake;
 
   /// Tema değişince uygulama yeniden çizilir.
-  final themeLight = ValueNotifier<bool>(false);
+  /// Tema ya da renk değişince arayüz yeniden kurulur.
+  final look = ValueNotifier<String>('false/mavi');
 
   Future<void> setLightTheme(bool light) async {
     settings.lightTheme = light;
     MamiColors.light = light;
-    themeLight.value = light;
+    look.value = '$light/${settings.accent}';
     notifyListeners();
     await settings.save();
+  }
+
+  Future<void> setAccent(String accent) async {
+    settings.accent = accent;
+    MamiColors.accent = accent;
+    look.value = '${settings.lightTheme}/$accent';
+    notifyListeners();
+    await settings.save();
+  }
+
+  /// Pembe temanın kadın sesi.
+  DeepModel? femaleModel;
+  double? femaleProgress;
+
+  Future<void> downloadFemaleVoice() async {
+    final model = femaleModel;
+    if (model == null || femaleProgress != null) return;
+    femaleProgress = 0;
+    notifyListeners();
+    var shown = 0;
+    try {
+      await model.download((p) {
+        femaleProgress = p;
+        final percent = (p * 100).floor();
+        if (percent != shown) {
+          shown = percent;
+          notifyListeners();
+        }
+      });
+      toast('Kadın sesi hazır.');
+      unawaited(readAloud('Merhaba efendim, artık bu sesle konuşacağım.'));
+    } catch (e) {
+      toast('Ses indirilemedi: $e');
+    } finally {
+      femaleProgress = null;
+      notifyListeners();
+    }
   }
 
   /// Uygulama konuşurken veya başka bir tanıyıcı mikrofonu kullanırken
@@ -703,7 +742,11 @@ class AppState extends ChangeNotifier {
       final state = WidgetsBinding.instance.lifecycleState;
       final hidden =
           Platform.isAndroid && state != AppLifecycleState.resumed;
-      if (hidden || micActive || controller.state != AssistantState.idle) {
+      final guard = controller.speaker;
+      if (hidden ||
+          micActive ||
+          controller.state != AssistantState.idle ||
+          (guard is EchoGuard && guard.speaking)) {
         await Future<void>.delayed(const Duration(milliseconds: 300));
         continue;
       }
@@ -771,6 +814,20 @@ class AppState extends ChangeNotifier {
     section = Section.chat;
     micActive = true;
     partial = '';
+    // Kendi sesini duymasın: hoparlör susmadan mikrofon açılmaz.
+    final guard = controller.speaker;
+    var echoRisk = false;
+    if (guard is EchoGuard) {
+      echoRisk = guard.spokeWithin(const Duration(seconds: 3));
+      _interrupted = false;
+      await guard.settle();
+      // Beklerken "durdur" denmişse dinlemeye başlanmaz.
+      if (_interrupted) {
+        micActive = false;
+        notifyListeners();
+        return false;
+      }
+    }
     // Güçlü veya sistem tanıyıcısı mikrofonu kullanacaksa kendi motoru durur.
     await wake
         ?.pause(!settings.ownEngine || settings.strongListening || _deep);
@@ -790,6 +847,7 @@ class AppState extends ChangeNotifier {
     wake?.pause(_enginePaused);
     if (!stopped) controller.setState(AssistantState.idle);
     notifyListeners();
+    if (echoRisk && guard is EchoGuard && guard.isEcho(heard)) return false;
     if (!stopped && heard.trim().isNotEmpty) {
       _interrupted = false;
       if (live && endsConversation(heard)) {
@@ -843,11 +901,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<List<int>> loadPortrait() async {
-    if (settings.portrait.isNotEmpty) return captures.read(settings.portrait);
-    final data = await rootBundle.load('assets/portre.webp');
-    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-  }
+  Future<List<int>> loadPortrait() => captures.read(settings.portrait);
 
   Future<void> setPortrait(String value) async {
     settings.portrait = value;

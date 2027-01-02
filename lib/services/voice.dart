@@ -308,7 +308,8 @@ class AndroidSpeaker implements Speaker {
 
 /// Linux: espeak-ng (tamamen çevrimdışı).
 class LinuxSpeaker implements Speaker {
-  LinuxSpeaker(this.rate, this.pitch);
+  LinuxSpeaker(this.rate, this.pitch, {this.female});
+  final bool Function()? female;
   final double Function() rate;
   final double Function() pitch;
   Process? _process;
@@ -318,7 +319,7 @@ class LinuxSpeaker implements Speaker {
     await stop();
     final process = await Process.start(
         'espeak-ng', [
-      '-v', 'tr+m3', '-s', '${(165 * rate()).round()}', //
+      '-v', female?.call() == true ? 'tr+f3' : 'tr+m3', '-s', '${(165 * rate()).round()}', //
       '-p', '${(50 * pitch()).round().clamp(0, 99)}', '--stdin'
     ]);
     _process = process;

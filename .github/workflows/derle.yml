@@ -45,6 +45,15 @@ jobs:
           ls -l "$RUNNER_TEMP/whisper"
           "$RUNNER_TEMP/venv/bin/python" tools/smoke_deep.py \
             "$RUNNER_TEMP/whisper" "$RUNNER_TEMP/deneme.wav"
+      - name: Kadın sesini gerçek adresinden indirip dene
+        run: |
+          base=https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4
+          mkdir -p "$RUNNER_TEMP/female"
+          for f in duration_predictor.int8.onnx text_encoder.int8.onnx vector_estimator.int8.onnx vocoder.int8.onnx tts.json unicode_indexer.bin voice.bin; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/female/$f" "$base/$f"
+          done
+          ls -l "$RUNNER_TEMP/female"
+          "$RUNNER_TEMP/venv/bin/python" tools/smoke_female.py "$RUNNER_TEMP/female"
       - run: flutter analyze --no-fatal-infos
       - name: Arayüz testleri
         run: flutter test

@@ -7,6 +7,7 @@ export 'src/wake_pc.dart';
 export 'src/covers.dart';
 export 'src/desktop.dart';
 export 'src/documents.dart';
+export 'src/echo.dart';
 export 'src/files.dart';
 export 'src/gemini.dart';
 export 'src/history.dart';

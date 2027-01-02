@@ -107,6 +107,18 @@ class OwnSpeaker implements Speaker {
 
   static const _channel = MethodChannel('mami/wake');
   Future<SendPort?>? _worker;
+  Future<SendPort?>? _femaleWorker;
+
+  /// Kadın sesi isteniyor ve indirilmişse klasörü.
+  Directory? Function()? female;
+
+  Future<SendPort?> _voice() async {
+    final directory = female?.call();
+    if (directory != null) {
+      return _femaleWorker ??= _start(directory.path);
+    }
+    return useOwn() ? await (_worker ??= _start()) : null;
+  }
   Process? _player;
   Timer? _beat;
   int _generation = 0;
@@ -116,13 +128,15 @@ class OwnSpeaker implements Speaker {
 
   /// Ses modeli açılışta yüklenir; ilk yanıt beklemez.
   Future<void> warmUp() async {
-    if (useOwn()) await (_worker ??= _start());
+    await _voice();
   }
 
-  Future<SendPort?> _start() async {
+  Future<SendPort?> _start([String? female]) async {
     try {
       final String directory;
-      if (Platform.isAndroid) {
+      if (female != null) {
+        directory = female;
+      } else if (Platform.isAndroid) {
         directory = (await _channel.invokeMethod<String>('unpack', 'voice-tr'))!;
       } else {
         directory = bundlePath('data/models/voice-tr');
@@ -143,9 +157,11 @@ class OwnSpeaker implements Speaker {
 
   @override
   Future<void> speak(String text) async {
-    await stop();
+    final stopped = stop();
     final generation = _generation;
-    final worker = useOwn() ? await (_worker ??= _start()) : null;
+    await stopped;
+    if (generation != _generation) return;
+    final worker = await _voice();
     if (worker == null) return system.speak(text);
     final temp = await getTemporaryDirectory();
     var index = 0;
@@ -208,19 +224,35 @@ class OwnSpeaker implements Speaker {
 void _synthesize((SendPort, String) args) {
   final (ready, directory) = args;
   final sherpa.OfflineTts tts;
+  // voice.bin yalnızca kadın sesi modelinde (Supertonic) vardır.
+  final supertonic = File('$directory/voice.bin').existsSync();
   try {
     sherpa.initBindings();
-    final model = Directory(directory)
-        .listSync()
-        .firstWhere((f) => f.path.endsWith('.onnx'))
-        .path;
-    tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(
-        model: sherpa.OfflineTtsModelConfig(
-            vits: sherpa.OfflineTtsVitsModelConfig(
-                model: model,
-                tokens: '$directory/tokens.txt',
-                dataDir: '$directory/espeak-ng-data'),
-            numThreads: 2)));
+    final sherpa.OfflineTtsModelConfig config;
+    if (supertonic) {
+      config = sherpa.OfflineTtsModelConfig(
+          supertonic: sherpa.OfflineTtsSupertonicModelConfig(
+              durationPredictor: '$directory/duration_predictor.int8.onnx',
+              textEncoder: '$directory/text_encoder.int8.onnx',
+              vectorEstimator: '$directory/vector_estimator.int8.onnx',
+              vocoder: '$directory/vocoder.int8.onnx',
+              ttsJson: '$directory/tts.json',
+              unicodeIndexer: '$directory/unicode_indexer.bin',
+              voiceStyle: '$directory/voice.bin'),
+          numThreads: 2);
+    } else {
+      final model = Directory(directory)
+          .listSync()
+          .firstWhere((f) => f.path.endsWith('.onnx'))
+          .path;
+      config = sherpa.OfflineTtsModelConfig(
+          vits: sherpa.OfflineTtsVitsModelConfig(
+              model: model,
+              tokens: '$directory/tokens.txt',
+              dataDir: '$directory/espeak-ng-data'),
+          numThreads: 2);
+    }
+    tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(model: config));
   } catch (e) {
     ready.send('MAMI sesi açılamadı: $e');
     return;
@@ -230,7 +262,15 @@ void _synthesize((SendPort, String) args) {
     final (text, speed, path, reply) =
         message as (String, double, String, SendPort);
     try {
-      final audio = tts.generate(text: text, speed: speed);
+      final audio = supertonic
+          ? tts.generateWithConfig(
+              text: text,
+              config: sherpa.OfflineTtsGenerationConfig(
+                  sid: 1,
+                  speed: speed,
+                  numSteps: 6,
+                  extra: const {'lang': 'tr'}))
+          : tts.generate(text: text, speed: speed);
       reply.send(audio.samples.isNotEmpty &&
           sherpa.writeWave(
               filename: path,

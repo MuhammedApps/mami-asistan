@@ -36,7 +36,8 @@ Future<void> main() async {
         .addPostFrameCallback((_) => unawaited(askDesktopPermissions(state)));
   }
   unawaited(state.link?.restore());
-  final speaker = state.controller.speaker;
+  final guard = state.controller.speaker;
+  final speaker = guard is EchoGuard ? guard.inner : guard;
   if (speaker is OwnSpeaker) unawaited(speaker.warmUp());
 }
 
@@ -64,19 +65,25 @@ Future<AppState> createState(Directory dir) async {
   double pitch() => settings.speechPitch;
   final wake = WakeListener(
       android ? AndroidSpeechEngine() : LinuxSpeechEngine());
+  bool pink() => settings.accent == 'pembe';
+  final femaleModel =
+      femaleVoiceModel(Directory('${dir.path}/kadin_sesi'));
   final speaker = OwnSpeaker(
       () => settings.ownVoice,
       rate,
       android
-          ? AndroidSpeaker(rate, pitch, () => settings.voiceName)
-          : LinuxSpeaker(rate, pitch));
+          ? AndroidSpeaker(rate, () => pink() ? 1.15 : pitch(),
+              () => pink() ? '' : settings.voiceName)
+          : LinuxSpeaker(rate, pitch, female: pink));
+  speaker.female =
+      () => pink() && femaleModel.installed ? femaleModel.directory : null;
   final controller = AssistantController(
     stores: stores,
     gemini: GeminiClient(),
     research: ResearchService(),
     apiKey: keys.read,
     model: () => settings.strongAnswers ? geminiStrongModel : settings.model,
-    speaker: speaker,
+    speaker: EchoGuard(speaker),
     fast: () => settings.fastReplies,
     webSearch: () => settings.webSearch,
     device: android ? AndroidDevice() : LinuxDevice(),
@@ -143,6 +150,7 @@ Future<AppState> createState(Directory dir) async {
             ? AndroidVoiceInput()
             : PcmVoiceInput(controller.transcribe, linuxMic))),
   );
+  state.femaleModel = femaleModel;
   state.deepModel = deepModel;
   state.deepRecognizer = deepRecognizer;
   state.mailPassword = SecureKeyStore('mail_password');
@@ -202,9 +210,9 @@ class _MamiAppState extends State<MamiApp> {
   @override
   Widget build(BuildContext context) => AppScope(
         state: widget.state,
-        child: ValueListenableBuilder<bool>(
-          valueListenable: widget.state.themeLight,
-          builder: (context, light, _) => MaterialApp(
+        child: ValueListenableBuilder<String>(
+          valueListenable: widget.state.look,
+          builder: (context, look, _) => MaterialApp(
           title: 'MAMI Asistan',
           debugShowCheckedModeBanner: false,
           theme: mamiTheme(),
@@ -213,7 +221,7 @@ class _MamiAppState extends State<MamiApp> {
           locale: const Locale('tr', 'TR'),
           supportedLocales: const [Locale('tr', 'TR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: Shell(key: ValueKey(light)),
+          home: Shell(key: ValueKey(look)),
           ),
         ),
       );

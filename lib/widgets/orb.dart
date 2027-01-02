@@ -181,11 +181,11 @@ class OrbPainter extends CustomPainter {
         c,
         r,
         fill
-          ..shader = const RadialGradient(colors: [
-            Color(0xCC1B6FE0),
-            Color(0x991244A8),
-            Color(0xB31769D6),
-            Color(0xF03FD9F5),
+          ..shader = RadialGradient(colors: [
+            MamiColors.tint(const Color(0xCC1B6FE0)),
+            MamiColors.tint(const Color(0x991244A8)),
+            MamiColors.tint(const Color(0xB31769D6)),
+            MamiColors.tint(const Color(0xF03FD9F5)),
           ], stops: [0, 0.6, 0.86, 1]).createShader(body));
     fill.shader = null;
     canvas.drawCircle(
@@ -193,7 +193,7 @@ class OrbPainter extends CustomPainter {
         r,
         line
           ..strokeWidth = 2
-          ..color = const Color(0xFF9FF1FF));
+          ..color = MamiColors.tint(const Color(0xFF9FF1FF)));
 
     // Dönen ağ: noktalar küre üzerinde 3B döndürülüp izdüşürülür.
     final ry = t * 0.35, ca = cos(ry), sa = sin(ry);
@@ -214,7 +214,7 @@ class OrbPainter extends CustomPainter {
     line.strokeWidth = 0.8;
     for (final (i, j) in _edges) {
       final depth = (projected[i].$2 + projected[j].$2) / 2;
-      line.color = const Color(0xFF7FE3FF)
+      line.color = MamiColors.tint(const Color(0xFF7FE3FF))
           .withValues(alpha: 0.10 + (depth + 1) * 0.17);
       canvas.drawLine(projected[i].$1, projected[j].$1, line);
     }
@@ -233,7 +233,7 @@ class OrbPainter extends CustomPainter {
           center: Offset.zero, width: r * 2.32, height: r * 0.78);
       line
         ..strokeWidth = 1.1
-        ..color = const Color(0xFF8BE9FF).withValues(alpha: 0.5);
+        ..color = MamiColors.tint(const Color(0xFF8BE9FF)).withValues(alpha: 0.5);
       canvas.drawOval(orbit, line);
       final a = t * (0.9 + i * 0.25) + i * 2;
       fill.color = Colors.white;
@@ -248,10 +248,10 @@ class OrbPainter extends CustomPainter {
         c,
         core,
         fill
-          ..shader = const RadialGradient(colors: [
+          ..shader = RadialGradient(colors: [
             Colors.white,
-            Color(0xE65CEBFF),
-            Color(0x0022D3EE),
+            MamiColors.tint(const Color(0xE65CEBFF)),
+            MamiColors.tint(const Color(0x0022D3EE)),
           ], stops: [0.15, 0.4, 1])
               .createShader(Rect.fromCircle(center: c, radius: core)));
     fill.shader = null;

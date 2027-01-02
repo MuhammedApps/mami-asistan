@@ -59,7 +59,7 @@ APK'yı telefona kopyalayıp açın; "bilinmeyen kaynak" iznini onaylayın.
 
 ### Arch Linux
 ```bash
-sudo pacman -U mami-asistan-1.19.0-1-x86_64.pkg.tar.zst
+sudo pacman -U mami-asistan-1.20.0-1-x86_64.pkg.tar.zst
 sudo pacman -S --needed gnome-keyring alsa-utils pipewire-alsa espeak-ng ffmpeg libnotify playerctl
 # Ekran görüntüsü: grim slurp (Wayland), maim (X11) veya spectacle
 # Ekran listesi (KDE/GNOME/X11): sudo pacman -S --needed xorg-xrandr
@@ -167,7 +167,7 @@ geçiren biri bunu atlayabilir. QR kodunu paylaşmayın.
   **Ekranım** (yalnız bilgisayar) ekranı her soruyla birlikte modele gönderir;
   kareler Google'a gider ve saklanmaz.
 - **Yazma** kipinde yanıtlar okunur.
-- Portre uygulamayla gelir; Ayarlar > Portre'den değiştirilir ya da kapatılır.
+- Portre hazır gelmez; isteyen Ayarlar > Portre'den kendi resmini seçer.
 - "Hey Mami" algılanmıyorsa Ayarlar > **Sesimle öğret**.
 - Bilgisayarda `telefonda whatsapp aç` ya da `annemi ara` telefona gider
   (telefonda MAMI açık olmalı).

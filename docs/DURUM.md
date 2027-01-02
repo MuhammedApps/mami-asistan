@@ -1,5 +1,13 @@
 # Durum: ne test edildi, ne eksik
 
+## 1.20.0: yankı koruması, renkler, kadın sesi
+
+- MAMI konuşurken ve hemen ardından mikrofon açılmaz; kendi cümlesine benzeyen duyum atılır.
+- Ayarlar > Görünüm > Renk: mavi, kırmızı, siyah, pembe (koyu ve açık temada).
+- Pembede kadın sesi: Supertonic 3 (Open RAIL-M lisansı), Ayarlar'dan yaklaşık 145 MB indirilir.
+- Portre artık uygulamayla gelmez.
+- Gerçek cihazda denenmedi.
+
 ## 1.19.0: güçlü çevrim dışı dinleme ve konumdan şehir
 
 - Ayarlar > Sesli ayarlar > **Modeli indir** (yaklaşık 380 MB, bir kez). Sonrası internetsiz.
