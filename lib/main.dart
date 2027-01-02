@@ -7,6 +7,7 @@ import 'package:mami_core/mami_core.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_state.dart';
+import 'screens/modules.dart';
 import 'screens/shell.dart';
 import 'services/autostart.dart';
 import 'services/capture.dart';
@@ -91,6 +92,7 @@ Future<AppState> createState(Directory dir) async {
     confirm: (_) async => false,
   )
     ..autoRun = (() => settings.autoRun)
+    ..shield = (() => settings.privacyShield)
     ..readFile = vault.readFile;
   controller.isPc = !android;
   controller.news = NewsService();
@@ -201,6 +203,11 @@ class _MamiAppState extends State<MamiApp> {
     super.initState();
     _life;
     // Her cihaz işlemi bu onay penceresinden geçer.
+    widget.state.controller.privacyGate = (outgoing) async {
+      final context = widget.state.navigatorKey.currentContext;
+      if (context == null) return Consent.cancel;
+      return consentDialog(context, outgoing);
+    };
     widget.state.controller.confirm = (action) async {
       final context = widget.state.navigatorKey.currentContext;
       if (context == null) return false;

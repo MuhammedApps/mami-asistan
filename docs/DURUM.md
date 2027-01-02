@@ -1,5 +1,10 @@
 # Durum: ne test edildi, ne eksik
 
+## 1.22.0 (2027-01-02)
+- Gizlilik Kalkanı: hassas bilgi/dosya gönderiminden önce onay, gizleme, içeriksiz işlem geçmişi. Sınır: ses kaydı ve araçla okunan notlar taranmaz; adres yalnız "mahalle/sokak … no" biçiminde tanınır.
+- Brain Map: kelime eşleşmeli grafik (anlamsal değil); bağ kaldırma/ekleme, gizleme, kaynağa gitme.
+- Derin Araştırma: sayfaları açıp okur, kaynakçayı uygulama yazar. DuckDuckGo otomatik aramayı engellerse yalnız Vikipedi kaynakları kalır. Gerçek internetle henüz denenmedi.
+
 ## 1.21.0: yeni ana sayfa ve robot küre
 
 - Onaylanan tasarıma göre Ana Sayfa, mobil alt gezinme ve robot yüzlü küre.

@@ -195,6 +195,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Google Haberler\'de aranır.'),
             value: s.webSearch,
             onChanged: (v) => _change(app, (s) => s.webSearch = v)),
+        for (final m in [
+          ('Gizlilik Kalkanı', s.privacyShield,
+              (Settings s, bool v) => s.privacyShield = v),
+          ('Brain Map', s.brainMap, (Settings s, bool v) => s.brainMap = v),
+          ('Derin Araştırma', s.deepResearch,
+              (Settings s, bool v) => s.deepResearch = v),
+        ])
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Modül: ${m.$1}'),
+              value: m.$2,
+              onChanged: (v) => _change(app, (s) => m.$3(s, v))),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Hızlı yanıt'),

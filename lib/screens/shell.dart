@@ -13,6 +13,7 @@ import 'chat.dart';
 import 'home.dart';
 import 'link.dart';
 import 'lists.dart';
+import 'modules.dart';
 import 'profile.dart';
 import 'settings.dart';
 import 'tools.dart';
@@ -28,6 +29,9 @@ class Shell extends StatelessWidget {
         Section.tasks => const TasksScreen(),
         Section.reminders => const RemindersScreen(),
         Section.files => const FilesScreen(),
+        Section.brain => const BrainScreen(),
+        Section.research => const ResearchScreen(),
+        Section.security => const SecurityScreen(),
         Section.pdf => const PdfScreen(),
         Section.link => const LinkScreen(),
         Section.settings => const SettingsScreen(),

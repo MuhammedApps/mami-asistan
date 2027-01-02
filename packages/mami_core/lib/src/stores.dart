@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 
+import 'brain.dart';
 import 'library.dart';
 import 'models.dart';
+import 'privacy.dart';
 
 /// Dosyayı AES-256-GCM ile şifreler. [key] base64url 32 bayt; güvenli kasa
 /// kullanılamıyorsa null döner ve dosyaya HİÇBİR ŞEY yazılmaz.
@@ -154,7 +156,11 @@ class Stores {
             File('${dir.path}/kitaplar.json'), Book.fromJson, (b) => b.toJson(),
             vault: vault, plainFallback: true),
         commands = JsonList(File('${dir.path}/komutlar.json'),
-            CustomCommand.fromJson, (c) => c.toJson());
+            CustomCommand.fromJson, (c) => c.toJson()),
+        audit = JsonList(File('${dir.path}/islem_gecmisi.json'),
+            AuditEntry.fromJson, (a) => a.toJson()),
+        brain = JsonList(File('${dir.path}/brain_duzenleme.json'),
+            BrainEdit.fromJson, (e) => e.toJson());
 
   final JsonList<Conversation> chats;
   final JsonList<String> deletedChats;
@@ -163,6 +169,8 @@ class Stores {
   final JsonList<MemoryItem> memory;
   final JsonList<Book> books;
   final JsonList<CustomCommand> commands;
+  final JsonList<AuditEntry> audit;
+  final JsonList<BrainEdit> brain;
 
   Future<void> load() async {
     await Future.wait([
@@ -173,6 +181,8 @@ class Stores {
       memory.load(),
       commands.load(),
       books.load(),
+      audit.load(),
+      brain.load(),
     ]);
   }
 }

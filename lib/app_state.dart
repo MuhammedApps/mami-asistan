@@ -26,6 +26,9 @@ enum Section {
   profile('Beni Tanı', Icons.person_outline),
   tasks('Görevler', Icons.check_box_outlined),
   reminders('Hatırlatıcılar', Icons.notifications_none),
+  brain('Brain Map', Icons.hub_outlined),
+  research('Araştırma', Icons.travel_explore),
+  security('Güvenlik', Icons.shield_outlined),
   files('Dosyalar', Icons.folder_open),
   pdf('PDF Okuyucu', Icons.picture_as_pdf_outlined),
   link('Cihaz Eşleştirme', Icons.qr_code_2),
@@ -666,6 +669,47 @@ class AppState extends ChangeNotifier {
       {Duration duration = const Duration(seconds: 4)}) {
     messengerKey.currentState?.showSnackBar(SnackBar(
         content: Text(message), duration: duration, showCloseIcon: true));
+  }
+
+  DeepResearch? _research;
+  String? researchStep;
+  String? researchError;
+  DeepReport? report;
+
+  Future<void> deepResearch(String question) async {
+    question = question.trim();
+    if (question.isEmpty || researchStep != null) return;
+    researchStep = 'Başlıyor…';
+    researchError = null;
+    report = null;
+    notifyListeners();
+    final deep = _research = DeepResearch(
+        ask: controller.askWeb, search: controller.research);
+    try {
+      final allowed = await controller.consentFor(question);
+      if (allowed != null) {
+        report = await deep.run(allowed, onStep: (step) {
+          if (_research != deep || researchStep == null) return;
+          researchStep = step;
+          notifyListeners();
+        });
+        if (_research != deep || researchStep == null) report = null;
+      }
+    } catch (e) {
+      if (_research == deep) researchError = '$e';
+    }
+    if (_research == deep) {
+      researchStep = null;
+      notifyListeners();
+    }
+  }
+
+  void cancelResearch() {
+    _research?.cancel();
+    _research = null;
+    researchStep = null;
+    researchError = 'Araştırma durduruldu.';
+    notifyListeners();
   }
 
   void go(Section s) {

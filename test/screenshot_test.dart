@@ -46,6 +46,8 @@ void main() {
     'ana_mobil': (const Size(390, 844), Section.home),
     'mobil_sohbet': (const Size(390, 844), Section.chat),
     'mobil_gorevler': (const Size(390, 844), Section.tasks),
+    'brain_mobil': (const Size(390, 844), Section.brain),
+    'guvenlik_mobil': (const Size(390, 844), Section.security),
     'mobil_ayarlar': (const Size(390, 844), Section.settings),
   };
   for (final MapEntry(key: name, value: (size, section)) in shots.entries) {

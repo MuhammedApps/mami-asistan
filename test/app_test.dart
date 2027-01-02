@@ -233,4 +233,24 @@ void main() {
     expect(tester.takeException(), isNull);
     MamiColors.light = false;
   });
+
+  for (final size in const [Size(390, 844), Size(1280, 720)]) {
+    testWidgets('yeni modül ekranları taşmadan açılır ${size.width}',
+        (tester) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      app.stores.tasks.items
+          .add(Task(id: '1', title: 'Robotik yarışması sunumu'));
+      app.stores.memory.items
+          .add(MemoryItem(id: '2', text: 'Robotik yarışması cuma günü'));
+      await tester.pumpWidget(MamiApp(app));
+      for (final s in [Section.brain, Section.research, Section.security]) {
+        app.go(s);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: s.label);
+      }
+    });
+  }
 }

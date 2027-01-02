@@ -26,6 +26,11 @@ class Settings {
   AnimationLevel animation = AnimationLevel.full;
   bool lightTheme = false;
 
+  /// Modüller (Ayarlar'dan açılıp kapatılır).
+  bool privacyShield = true;
+  bool brainMap = true;
+  bool deepResearch = true;
+
   /// Android: "Hey MAMI" sürekli dinlemesi.
   bool wakeEnabled = true;
   String wakeWord = defaultWakeWord;
@@ -129,6 +134,9 @@ class Settings {
       animation = AnimationLevel.values.asNameMap()[j['animation']] ??
           AnimationLevel.full;
       lightTheme = j['lightTheme'] as bool? ?? false;
+      privacyShield = j['privacyShield'] as bool? ?? true;
+      brainMap = j['brainMap'] as bool? ?? true;
+      deepResearch = j['deepResearch'] as bool? ?? true;
       wakeEnabled = j['wakeEnabled'] as bool? ?? true;
       wakeWord = j['wakeWord'] as String? ?? defaultWakeWord;
       autoRun = j['autoRun'] as bool? ?? true;
@@ -186,6 +194,9 @@ class Settings {
       'webSearch': webSearch,
       'linkEnabled': linkEnabled,
       'lightTheme': lightTheme,
+      'privacyShield': privacyShield,
+      'brainMap': brainMap,
+      'deepResearch': deepResearch,
       'wakeEnabled': wakeEnabled,
       'wakeWord': wakeWord,
       'autoRun': autoRun,

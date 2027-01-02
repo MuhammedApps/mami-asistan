@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,6 +12,7 @@ import 'news.dart';
 import 'models.dart';
 import 'offline.dart';
 import 'platform.dart';
+import 'privacy.dart';
 import 'research.dart';
 import 'stores.dart';
 import 'voice_commands.dart';
@@ -60,6 +62,64 @@ class AssistantController {
   /// true ise model kısa düşünür (daha hızlı yanıt).
   final bool Function()? fast;
   String? get _thinking => (fast?.call() ?? true) ? 'low' : null;
+
+  /// Gizlilik Kalkanı açıkken hassas bilgi veya dosya gönderilmeden önce
+  /// kullanıcıya sorar. null ise kalkan kapalıdır.
+  Future<Consent> Function(Outgoing)? privacyGate;
+
+  /// Kalkan açık mı? (Eski iletiler ve kayıtlı bilgiler de gizlenir.)
+  bool Function()? shield;
+  bool get _shielded => shield?.call() ?? false;
+
+  /// İçerik yazmadan işlem geçmişine ekler.
+  Future<void> audit(String what) async {
+    final items = stores.audit.items..insert(0, AuditEntry(now(), what));
+    if (items.length > auditLimit) items.removeRange(auditLimit, items.length);
+    try {
+      await stores.audit.save();
+    } catch (_) {}
+  }
+
+  /// Göndermeden önce onay. null: kullanıcı vazgeçti.
+  Future<String?> _consent(
+      String provider, String text, Attachment? file) async {
+    final findings = findSensitive(text);
+    final gate = privacyGate;
+    var out = text;
+    if (gate != null && _shielded && (findings.isNotEmpty || file != null)) {
+      var preview = '';
+      if (file != null &&
+          (file.mime.startsWith('text/') || file.mime == 'application/json')) {
+        try {
+          preview = utf8.decode(await readFile(file.path), allowMalformed: true);
+          if (preview.length > 1500) preview = preview.substring(0, 1500);
+        } catch (_) {}
+      }
+      final answer = await gate(Outgoing(
+          provider: provider,
+          text: text,
+          findings: findings,
+          attachment: file?.name,
+          preview: preview));
+      if (answer == Consent.cancel) {
+        await audit('$provider: gönderim iptal edildi');
+        return null;
+      }
+      if (answer == Consent.sendMasked) out = maskSensitive(text);
+    }
+    await audit('$provider: mesaj gönderildi'
+        '${file == null ? '' : ' (dosya ekli)'}');
+    return out;
+  }
+
+  /// Kullanıcının yazdığı metin için Kalkan onayı (Derin Araştırma).
+  Future<String?> consentFor(String text) =>
+      _consent('Google Gemini', text, null);
+
+  /// Araçsız tek istek; internetten okunan metinlerle kullanılır.
+  Future<String> askWeb(String prompt) => _once([
+        {'text': prompt}
+      ]);
 
   /// Eşleşmiş bilgisayarda işlem yaptırır (yalnızca telefonda dolu).
   Future<String> Function(DeviceAction action)? remote;
@@ -472,6 +532,7 @@ class AssistantController {
     if (!confirmed && !auto && !await confirm(action)) {
       return 'İşlem iptal edildi.';
     }
+    unawaited(audit('Cihaz işlemi: ${action.type.name}'));
     try {
       return await device.run(action);
     } catch (e) {
@@ -862,14 +923,38 @@ class AssistantController {
 
   Future<void> _askGemini(Conversation chat, ChatMessage reply, int generation,
       void Function() onText) async {
-    final contents = await buildContents(chat);
-    await _lookUp(chat, contents, reply);
-    if (generation != _generation) return;
     final alt = await altModel?.call();
     // Dosya ve görüntüler her zaman Gemini'ye gider.
-    if (alt != null &&
-        !chat.messages.any((m) => m != reply && m.attachment != null)) {
-      final text = await altChat(alt, altMessages(contents, systemPrompt()));
+    final useAlt = alt != null &&
+        !chat.messages.any((m) => m != reply && m.attachment != null);
+    final asked = chat.messages.lastWhere((m) => m.role == Role.user);
+    final allowed = await _consent(
+        useAlt ? Uri.parse(alt.url).host : 'Google Gemini',
+        asked.text,
+        asked.attachment);
+    if (generation != _generation) return;
+    if (allowed == null) {
+      reply.text = 'Gönderilmedi.';
+      onText();
+      onChange();
+      return;
+    }
+    asked.text = allowed;
+    final contents = await buildContents(chat);
+    if (_shielded) {
+      // Eski iletilerdeki hassas bilgiler de gizlenir; az önce onaylanan hariç.
+      for (final c in contents.take(contents.length - 1)) {
+        for (final part in c['parts'] as List) {
+          final text = (part as Map)['text'];
+          if (text is String) part['text'] = maskSensitive(text);
+        }
+      }
+    }
+    final system = _shielded ? maskSensitive(systemPrompt()) : systemPrompt();
+    await _lookUp(chat, contents, reply);
+    if (generation != _generation) return;
+    if (useAlt) {
+      final text = await altChat(alt, altMessages(contents, system));
       if (generation != _generation) return;
       reply.text += text;
       onText();
@@ -884,7 +969,7 @@ class AssistantController {
           apiKey: key,
           model: model(),
           contents: contents,
-          system: systemPrompt(),
+          system: system,
           thinkingLevel: _thinking,
           tools: toolDeclarations())) {
         if (generation != _generation) return;
@@ -923,12 +1008,16 @@ class AssistantController {
   }
 
   /// Sohbet geçmişine yazılmayan tek seferlik istek (PDF paneli, araştırma).
-  Future<String> ask(String prompt, {Attachment? attachment}) async => _once([
-        if (attachment != null)
-          attachmentPart(attachment.name, attachment.mime,
-              Uint8List.fromList(await readFile(attachment.path))),
-        {'text': prompt}
-      ]);
+  Future<String> ask(String prompt, {Attachment? attachment}) async {
+    final allowed = await _consent('Google Gemini', prompt, attachment);
+    if (allowed == null) return 'Gönderilmedi.';
+    return _once([
+      if (attachment != null)
+        attachmentPart(attachment.name, attachment.mime,
+            Uint8List.fromList(await readFile(attachment.path))),
+      {'text': allowed}
+    ]);
+  }
 
   /// Sesli girişin (Linux) metne çevrilmesi.
   Future<String> transcribe(List<int> wav) => _once([

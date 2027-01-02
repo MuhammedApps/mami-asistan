@@ -25,3 +25,6 @@ export 'src/voice_commands.dart';
 export 'src/weather.dart';
 export 'src/mail.dart';
 export 'src/providers.dart';
+export 'src/brain.dart';
+export 'src/deep_research.dart';
+export 'src/privacy.dart';
