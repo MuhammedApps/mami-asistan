@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -21,6 +22,12 @@ Future<bool> _save(String name, List<int> bytes) async {
   await File(target.path).writeAsBytes(bytes, flush: true);
   return true;
 }
+
+/// Metni kullanıcının seçtiği yere kaydeder.
+Future<bool> saveText(String name, String text) =>
+    _save(name, utf8.encode(text));
+
+Future<bool> saveBytes(String name, List<int> bytes) => _save(name, bytes);
 
 Future<void> backupNow(BuildContext context) async {
   final app = AppScope.of(context);

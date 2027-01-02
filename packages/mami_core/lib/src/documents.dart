@@ -13,6 +13,10 @@ const _mimeByExt = {
   'jpeg': 'image/jpeg',
   'webp': 'image/webp',
   'wav': 'audio/wav',
+  'mp3': 'audio/mp3',
+  'm4a': 'audio/mp4',
+  'ogg': 'audio/ogg',
+  'mp4': 'video/mp4',
   'docx':
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'txt': 'text/plain',

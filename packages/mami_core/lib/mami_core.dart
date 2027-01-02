@@ -29,3 +29,4 @@ export 'src/brain.dart';
 export 'src/deep_research.dart';
 export 'src/privacy.dart';
 export 'src/routines.dart';
+export 'src/studio.dart';

@@ -204,6 +204,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ('Otomasyon', s.automations,
               (Settings s, bool v) => s.automations = v),
           ('Yetenekler', s.skills, (Settings s, bool v) => s.skills = v),
+          ('Görev Merkezi', s.mission, (Settings s, bool v) => s.mission = v),
+          ('Ekran Koçu', s.coach, (Settings s, bool v) => s.coach = v),
+          ('Kod Atölyesi', s.codeShop, (Settings s, bool v) => s.codeShop = v),
+          ('İçerik Stüdyosu', s.creator,
+              (Settings s, bool v) => s.creator = v),
         ])
           SwitchListTile(
               contentPadding: EdgeInsets.zero,

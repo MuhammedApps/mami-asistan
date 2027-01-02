@@ -17,6 +17,7 @@ import 'modules.dart';
 import 'profile.dart';
 import 'routines.dart';
 import 'settings.dart';
+import 'studio.dart';
 import 'tools.dart';
 
 /// Genişliğe göre masaüstü (3 sütun) veya mobil düzen.
@@ -32,6 +33,10 @@ class Shell extends StatelessWidget {
         Section.automation =>
           const RoutinesScreen(key: ValueKey(false), skill: false),
         Section.skills => const RoutinesScreen(key: ValueKey(true), skill: true),
+        Section.mission => const MissionScreen(),
+        Section.coach => const CoachScreen(),
+        Section.code => const CodeScreen(),
+        Section.creator => const CreatorScreen(),
         Section.files => const FilesScreen(),
         Section.brain => const BrainScreen(),
         Section.research => const ResearchScreen(),

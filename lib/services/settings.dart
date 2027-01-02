@@ -32,6 +32,10 @@ class Settings {
   bool deepResearch = true;
   bool automations = true;
   bool skills = true;
+  bool mission = true;
+  bool coach = true;
+  bool codeShop = true;
+  bool creator = true;
 
   /// Android: "Hey MAMI" sürekli dinlemesi.
   bool wakeEnabled = true;
@@ -141,6 +145,10 @@ class Settings {
       deepResearch = j['deepResearch'] as bool? ?? true;
       automations = j['automations'] as bool? ?? true;
       skills = j['skills'] as bool? ?? true;
+      mission = j['mission'] as bool? ?? true;
+      coach = j['coach'] as bool? ?? true;
+      codeShop = j['codeShop'] as bool? ?? true;
+      creator = j['creator'] as bool? ?? true;
       wakeEnabled = j['wakeEnabled'] as bool? ?? true;
       wakeWord = j['wakeWord'] as String? ?? defaultWakeWord;
       autoRun = j['autoRun'] as bool? ?? true;
@@ -203,6 +211,10 @@ class Settings {
       'deepResearch': deepResearch,
       'automations': automations,
       'skills': skills,
+      'mission': mission,
+      'coach': coach,
+      'codeShop': codeShop,
+      'creator': creator,
       'wakeEnabled': wakeEnabled,
       'wakeWord': wakeWord,
       'autoRun': autoRun,

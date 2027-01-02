@@ -251,7 +251,11 @@ void main() {
         Section.research,
         Section.security,
         Section.automation,
-        Section.skills
+        Section.skills,
+        Section.mission,
+        Section.coach,
+        Section.code,
+        Section.creator
       ]) {
         app.go(s);
         await tester.pumpAndSettle();
