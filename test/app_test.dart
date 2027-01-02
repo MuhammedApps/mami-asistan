@@ -281,6 +281,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ara (Ctrl+K)'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Ara'), 'proje mer');
+    await tester.pumpAndSettle();
     expect(find.text('Proje Merkezi'), findsWidgets);
     expect(tester.takeException(), isNull);
     handle.dispose();
