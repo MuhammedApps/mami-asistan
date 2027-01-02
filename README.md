@@ -2,6 +2,7 @@
 
 Android 15+ ve Linux (Arch, Mint) için Türkçe yapay zekâ asistanı. Flutter.
 
+- Yeni modüller, eksikler ve denenecekler: [docs/TESLIM_RAPORU.md](docs/TESLIM_RAPORU.md)
 - Kurulum ve derleme: [docs/KURULUM.md](docs/KURULUM.md)
 - Özelliklerin durumu, sınırlar ve testler: [docs/DURUM.md](docs/DURUM.md)
 

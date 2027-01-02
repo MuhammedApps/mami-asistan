@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:mami_core/mami_core.dart';
 
 import '../app_state.dart';
 import '../services/backup_files.dart';
