@@ -8,9 +8,11 @@ import '../app_state.dart';
 import '../services/capture.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/search.dart';
 import 'camera_panel.dart';
 import 'chat.dart';
 import 'home.dart';
+import 'hub.dart';
 import 'link.dart';
 import 'lists.dart';
 import 'modules.dart';
@@ -37,6 +39,8 @@ class Shell extends StatelessWidget {
         Section.coach => const CoachScreen(),
         Section.code => const CodeScreen(),
         Section.creator => const CreatorScreen(),
+        Section.projects => const ProjectsScreen(),
+        Section.email => const EmailScreen(),
         Section.files => const FilesScreen(),
         Section.brain => const BrainScreen(),
         Section.research => const ResearchScreen(),
@@ -53,6 +57,8 @@ class Shell extends StatelessWidget {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): app.stopAll,
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+            showMamiSearch(context, app),
         const SingleActivator(LogicalKeyboardKey.keyN, control: true):
             app.controller.newConversation,
       },

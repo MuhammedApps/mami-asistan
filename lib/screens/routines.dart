@@ -17,6 +17,7 @@ class RoutinesScreen extends StatefulWidget {
 class _RoutinesScreenState extends State<RoutinesScreen> {
   Future<void> _save(AppState app) async {
     await app.stores.routines.save();
+    await app.scheduleRoutineNotices();
     if (mounted) setState(() {});
   }
 
@@ -72,8 +73,9 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
             skill
                 ? 'Kendi cümlenize adımlar bağlayın. Adımlar asistan '
                     'komutudur; kod çalıştırılmaz.'
-                : 'Saat, açılış ya da elle tetiklenen adımlar. Yalnızca MAMI '
-                    'açıkken çalışır.',
+                : 'Saat, açılış ya da elle tetiklenen adımlar. MAMI kapalıyken '
+                    'günlük otomasyon için bildirim gelir; 2 saat içinde '
+                    'açarsanız çalışır.',
             style: TextStyle(color: MamiColors.muted)),
         const SizedBox(height: 8),
         if (app.runningRoutine != null)
@@ -91,16 +93,19 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
               subtitle: Text(r.active
                   ? 'Etkin · ${r.trigger.label} ${r.value}'
                   : 'Kapalı${r.approved != r.signature ? ' · deneme ve onay gerekli' : ''}'),
-              leading: Switch(
-                  value: r.active,
-                  onChanged: (v) async {
-                    if (v && r.approved != r.signature) {
-                      await _approve(app, r);
-                    } else {
-                      r.enabled = v;
-                      await _save(app);
-                    }
-                  }),
+              leading: Semantics(
+                label: '${r.name} etkin',
+                child: Switch(
+                    value: r.active,
+                    onChanged: (v) async {
+                      if (v && r.approved != r.signature) {
+                        await _approve(app, r);
+                      } else {
+                        r.enabled = v;
+                        await _save(app);
+                      }
+                    }),
+              ),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -128,6 +133,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                           return;
                         }
                         app.stores.routines.items.remove(r);
+                        await app.cancelRoutineNotice(r);
                         await _save(app);
                       },
                       child: const Text('Sil')),

@@ -1,5 +1,12 @@
 # Durum: ne test edildi, ne eksik
 
+## 1.25.0 (2027-01-02): eksiklerin tamamlanması
+- Proje Merkezi, e-posta taslağı (gönderme yok), ana ekranda arama (Ctrl+K), bildirim, hava, profil, Proje/Brain Map kartları, Komut Çalıştır.
+- Kod Atölyesi: kullanıcının GitHub anahtarıyla yeni `mami/` dalı ve PR; PR test sonuçları.
+- Günlük otomasyon: uygulama kapalıyken bildirim (Linux'ta systemd); 2 saat içinde açılırsa çalışır. Arka planda kendiliğinden çalıştırmaz.
+- Brain Map: istenirse Gemini vektörleriyle anlam bağları (oturum boyunca).
+- İçerik Stüdyosu: 100 MB'a kadar. Görev Merkezi araştırma görevleri kaynak özeti alır. Araçla okunan notlar da Kalkan'dan geçer.
+
 ## 1.24.0 (2027-01-02)
 - Görev Merkezi: en çok 4 alt görev, sırayla, istek sayacı ve iptal. Alt görevlerin internet/dosya erişimi yok; yalnız Gemini.
 - Ekran Koçu: görüntü + numaralı adımlar ve yaklaşık işaretler; tıklamaz; görüntü diske kaydedilmez.

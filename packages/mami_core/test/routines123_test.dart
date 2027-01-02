@@ -17,7 +17,8 @@ void main() {
     expect(r.due(now), isFalse);
     r.approved = r.signature;
     expect(r.due(now), isTrue);
-    expect(r.due(now.add(const Duration(hours: 1))), isFalse);
+    expect(r.due(now.add(const Duration(hours: 3))), isFalse);
+    expect(r.nextRun(now), DateTime(2027, 1, 5, 9));
     r.steps = ['başka adım'];
     expect(r.active, isFalse);
     expect(Routine.fromJson(r.toJson()).signature, r.signature);

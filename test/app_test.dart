@@ -255,7 +255,9 @@ void main() {
         Section.mission,
         Section.coach,
         Section.code,
-        Section.creator
+        Section.creator,
+        Section.projects,
+        Section.email
       ]) {
         app.go(s);
         await tester.pumpAndSettle();
@@ -263,4 +265,24 @@ void main() {
       }
     });
   }
+
+  testWidgets('arama ve bildirim düğmeleri etiketlidir ve açılır',
+      (tester) async {
+    tester.view
+      ..physicalSize = const Size(1366, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(MamiApp(app));
+    app.go(Section.email);
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    app.go(Section.home);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ara (Ctrl+K)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Proje Merkezi'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
 }

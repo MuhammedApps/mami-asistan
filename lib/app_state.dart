@@ -38,6 +38,8 @@ enum Section {
   coach('Ekran Koçu', Icons.school_outlined),
   code('Kod Atölyesi', Icons.code),
   creator('İçerik Stüdyosu', Icons.movie_outlined),
+  projects('Proje Merkezi', Icons.workspaces_outline),
+  email('E-posta', Icons.mail_outline),
   files('Dosyalar', Icons.folder_open),
   pdf('PDF Okuyucu', Icons.picture_as_pdf_outlined),
   link('Cihaz Eşleştirme', Icons.qr_code_2),
@@ -631,7 +633,10 @@ class AppState extends ChangeNotifier {
           const Duration(seconds: 15), (_) => _checkReminders()))
       ..add(Timer.periodic(
           const Duration(seconds: 30), (_) => checkRoutines()));
-    Timer(const Duration(seconds: 5), () => checkRoutines(starting: true));
+    Timer(const Duration(seconds: 5), () async {
+      await checkRoutines(starting: true);
+      await scheduleRoutineNotices();
+    });
   }
 
   Future<void> _checkStatus() async {
@@ -752,6 +757,124 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// GitHub anahtarı güvenli kasada tutulur; yalnız api.github.com'a gider.
+  KeyStore? githubToken;
+
+  /// Uygulama kapalıyken günlük otomasyonun saatinde bildirim gösterir.
+  Future<void> scheduleRoutineNotices() async {
+    final now = DateTime.now();
+    for (final r in stores.routines.items) {
+      if (r.skill || r.trigger != TriggerType.daily) continue;
+      final at = settings.automations ? r.nextRun(now) : null;
+      final text = '"${r.name}" zamanı: çalıştırmak için MAMI\'yi açın.';
+      final notice = Reminder(
+          id: 'routine-${r.id}', text: text, at: at ?? now);
+      try {
+        await controller.scheduler.cancel(notice);
+        if (Platform.isLinux) await LinuxScheduler.timer(notice.id, at, text);
+        if (at != null) await controller.scheduler.schedule(notice);
+      } catch (_) {
+        // Bildirim izni yoksa otomasyon yalnız uygulama açıkken çalışır.
+      }
+    }
+  }
+
+  Future<void> cancelRoutineNotice(Routine r) async {
+    final notice =
+        Reminder(id: 'routine-${r.id}', text: '', at: DateTime.now());
+    try {
+      await controller.scheduler.cancel(notice);
+      if (Platform.isLinux) await LinuxScheduler.timer(notice.id, null, '');
+    } catch (_) {}
+  }
+
+  /// Anlam vektörleri (Brain Map); yalnızca kullanıcı isterse alınır.
+  Map<String, List<double>> brainVectors = {};
+  bool brainBusy = false;
+
+  Future<void> linkByMeaning() async {
+    if (brainBusy) return;
+    final nodes = buildBrain(stores, stores.brain.items).nodes;
+    if (nodes.isEmpty) return;
+    final context = navigatorKey.currentContext;
+    if (context == null ||
+        !await confirmDialog(
+            context,
+            'Anlamca bağlansın mı?',
+            '${nodes.length} kaydın başlığı (not ve görevler dahil) Google '
+                'Gemini\'ye gönderilir. Hassas bilgiler gizlenir.')) {
+      return;
+    }
+    brainBusy = true;
+    notifyListeners();
+    try {
+      final vectors = await embedTexts(await keys.read(),
+          [for (final n in nodes) maskSensitive(n.title)]);
+      brainVectors = {
+        for (var i = 0; i < nodes.length && i < vectors.length; i++)
+          nodes[i].id: vectors[i]
+      };
+      await controller.audit('Google Gemini: Brain Map başlıkları gönderildi');
+    } catch (e) {
+      toast('$e');
+    }
+    brainBusy = false;
+    notifyListeners();
+  }
+
+  Future<void> openPullRequest() async {
+    final repo = studio.repo;
+    final token = await githubToken?.read() ?? '';
+    final context = navigatorKey.currentContext;
+    if (repo == null || studio.diff.isEmpty || studio.codeBusy) return;
+    if (token.isEmpty) return toast('Önce GitHub anahtarını ekleyin.');
+    final branch = 'mami/${DateTime.now().millisecondsSinceEpoch}';
+    if (context == null ||
+        !context.mounted ||
+        !await confirmDialog(
+            context,
+            'PR açılsın mı?',
+            '${repo.owner}/${repo.name} deposunda yeni "$branch" dalında '
+                '${studio.proposalPath} değiştirilip ${repo.branch} için PR '
+                'açılacak. Birleştirme yapılmaz.',
+            ok: 'PR aç')) {
+      return;
+    }
+    studio
+      ..codeBusy = true
+      ..codeError = null;
+    notifyListeners();
+    try {
+      studio.prUrl = await GitHubWriter(token).openPullRequest(
+          owner: repo.owner,
+          repo: repo.name,
+          base: repo.branch,
+          path: studio.proposalPath,
+          content: studio.proposal,
+          title: 'MAMI: ${studio.proposalPath}',
+          branch: branch);
+      studio.prBranch = branch;
+      await controller.audit('GitHub: PR açıldı (${repo.owner}/${repo.name})');
+    } catch (e) {
+      studio.codeError = '$e';
+    }
+    studio.codeBusy = false;
+    notifyListeners();
+  }
+
+  Future<void> checkPullRequest() async {
+    final repo = studio.repo;
+    final token = await githubToken?.read() ?? '';
+    if (repo == null || studio.prBranch.isEmpty || token.isEmpty) return;
+    try {
+      studio.prChecks = await GitHubWriter(token)
+          .checks(repo.owner, repo.name, studio.prBranch);
+    } catch (e) {
+      studio.prChecks = '$e';
+    }
+    notifyListeners();
+  }
+
   Future<void> checkRoutines({bool starting = false}) async {
     final now = DateTime.now();
     for (final r in [...stores.routines.items]) {
@@ -763,6 +886,7 @@ class AppState extends ChangeNotifier {
         r.lastDay = dayOf(now);
         await stores.routines.save();
         await runRoutine(r);
+        await scheduleRoutineNotices();
       }
     }
   }
@@ -775,7 +899,15 @@ class AppState extends ChangeNotifier {
     final allowed = await controller.consentFor(request);
     if (allowed == null) return;
     final m = studio.mission =
-        Mission(allowed, controller.askWeb, onChange: notifyListeners);
+        Mission(allowed, controller.askWeb,
+            onChange: notifyListeners,
+            lookup: settings.webSearch
+                ? (q) async => [
+                      for (final r
+                          in (await controller.research.search(q)).take(5))
+                        '- ${r.source.title} (${r.source.url}): ${r.summary}'
+                    ].join('\n')
+                : null);
     await m.run();
   }
 
@@ -837,7 +969,10 @@ class AppState extends ChangeNotifier {
       ..codeError = null
       ..repo = null
       ..repoReport = ''
-      ..diff = '';
+      ..diff = ''
+      ..prUrl = ''
+      ..prBranch = ''
+      ..prChecks = '';
     notifyListeners();
     try {
       final repo = await _github.read(id.$1, id.$2);
@@ -897,11 +1032,16 @@ class AppState extends ChangeNotifier {
       file = await captures.pickFile(
           extensions: const ['mp3', 'wav', 'm4a', 'ogg', 'mp4']
               .where(supportedExtensions.contains)
-              .toList());
+              .toList(),
+          maxBytes: maxUploadBytes);
       if (file == null) return;
       studio.creatorBusy = true;
       notifyListeners();
-      final answer = await controller.ask(creatorPrompt, attachment: file);
+      // 14 MB'a kadar doğrudan, büyükse Files API ile.
+      final large = await File(file.path).length() > maxAttachmentBytes;
+      final answer = large
+          ? await controller.askLarge(creatorPrompt, file)
+          : await controller.ask(creatorPrompt, attachment: file);
       if (answer == 'Gönderilmedi.') return;
       final t = parseTranscript(answer);
       if (t.segments.isEmpty) throw 'Konuşma bulunamadı.';

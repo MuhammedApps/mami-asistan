@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../services/backup_files.dart';
 import '../theme.dart';
+import '../widgets/dialogs.dart';
 import 'chat.dart' show copyToClipboard;
 import 'lists.dart';
 
@@ -56,8 +57,8 @@ class _MissionScreenState extends State<MissionScreen> {
     final running = m?.running ?? false;
     return MamiPage(title: 'Görev Merkezi', children: [
       _note('Karmaşık isteği alt görevlere böler ve sırayla Gemini\'ye yaptırır. '
-          'En çok 6 istek harcar; ücretsiz kotadan düşer. Alt görevler '
-          'internete veya dosyalara erişmez.'),
+          'En çok 6 istek harcar; ücretsiz kotadan düşer. Araştırma görevleri '
+          'açık kaynaklardan özet alır; dosyalara erişmez.'),
       TextField(
           controller: _text,
           minLines: 2,
@@ -223,9 +224,9 @@ class _CodeScreenState extends State<CodeScreen> {
     if (!app.settings.codeShop) return _disabled('Kod Atölyesi');
     final s = app.studio;
     return MamiPage(title: 'Kod Atölyesi', children: [
-      _note('Herkese açık GitHub depolarını yalnızca okur. Commit, push veya '
-          'PR yapamaz; test çalıştıramaz. Değişikliği fark olarak gösterir, '
-          'uygulamak size kalır.'),
+      _note('Herkese açık depoyu okur. Onayınızla ve kendi anahtarınızla yeni '
+          'bir dalda PR açar; varsayılan dala yazmaz, birleştirmez. Testleri '
+          'deponun kendi GitHub Actions kurulumu çalıştırır.'),
       TextField(
           controller: _repo,
           decoration:
@@ -263,6 +264,13 @@ class _CodeScreenState extends State<CodeScreen> {
                     ? null
                     : () => app.proposeChange(_path.text, _change.text),
                 child: const Text('Öneri hazırla'))),
+        if (s.prUrl.isNotEmpty) ...[
+          SelectableText('PR: ${s.prUrl}'),
+          Text(s.prChecks),
+          TextButton(
+              onPressed: app.checkPullRequest,
+              child: const Text('Test sonucunu yenile')),
+        ],
         if (s.diff.isNotEmpty) ...[
           Container(
             width: double.infinity,
@@ -282,10 +290,31 @@ class _CodeScreenState extends State<CodeScreen> {
                                 : Colors.white70))
             ])),
           ),
-          TextButton(
-              onPressed: () =>
-                  saveText(s.proposalPath.split('/').last, s.proposal),
-              child: const Text('Yeni dosyayı kaydet')),
+          OverflowBar(children: [
+            TextButton(
+                onPressed: () =>
+                    saveText(s.proposalPath.split('/').last, s.proposal),
+                child: const Text('Yeni dosyayı kaydet')),
+            TextButton(
+                onPressed: () async {
+                  final token = await textDialog(context, 'GitHub anahtarı',
+                      hint: 'Yalnız bu depoya Contents + Pull requests izni',
+                      secret: true);
+                  if (token == null) return;
+                  await app.githubToken?.write(token);
+                  app.toast('Anahtar kaydedildi.');
+                },
+                child: const Text('GitHub anahtarı ekle')),
+            TextButton(
+                onPressed: () async {
+                  await app.githubToken?.write('');
+                  app.toast('Anahtar silindi.');
+                },
+                child: const Text('Anahtarı sil')),
+            FilledButton(
+                onPressed: s.codeBusy ? null : app.openPullRequest,
+                child: const Text('Dal ve PR aç')),
+          ]),
         ],
       ],
     ]);
@@ -321,7 +350,7 @@ class _CreatorScreenState extends State<CreatorScreen> {
         ]);
 
     return MamiPage(title: 'İçerik Stüdyosu', children: [
-      _note('Ses veya video dosyası (en çok 14 MB) Gemini\'ye gönderilir. '
+      _note('Ses veya video dosyası (en çok 100 MB) Gemini\'ye gönderilir. '
           'Yazılar ve süreler taslaktır, kontrol edin. Kaynak dosya '
           'değiştirilmez; video kurgusu yoktur.'),
       s.creatorBusy

@@ -2,6 +2,7 @@
 /// kelimelere göre bağlayan basit grafik (anlamsal değil, kelime eşleşmesi).
 library;
 
+import 'extras.dart';
 import 'stores.dart';
 import 'turkish.dart';
 
@@ -79,7 +80,8 @@ Set<String> keywords(String text) => {
           w.length > 6 ? w.substring(0, 6) : w
     };
 
-BrainGraph buildBrain(Stores s, List<BrainEdit> edits, {int limit = 60}) {
+BrainGraph buildBrain(Stores s, List<BrainEdit> edits,
+    {int limit = 60, Map<String, List<double>> vectors = const {}}) {
   String short(String t) => t.length > 40 ? '${t.substring(0, 40)}…' : t;
   final nodes = <BrainNode>[];
   final fixed = <BrainLink>[];
@@ -144,6 +146,24 @@ BrainGraph buildBrain(Stores s, List<BrainEdit> edits, {int limit = 60}) {
         links.add(BrainLink(shown[i].id, shown[j].id,
             'Ortak kelime: ${common.take(4).join(', ')}'));
       }
+    }
+  }
+  // Anlam bağları: her düğüm için en yakın iki komşu.
+  for (final n in shown) {
+    final v = vectors[n.id];
+    if (v == null) continue;
+    final near = [
+      for (final o in shown)
+        if (o != n && vectors[o.id] != null)
+          (o.id, cosine(v, vectors[o.id]!))
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    for (final (id, score) in near.take(2)) {
+      if (score < .82 ||
+          links.any((l) =>
+              (l.a == n.id && l.b == id) || (l.a == id && l.b == n.id))) {
+        continue;
+      }
+      links.add(BrainLink(n.id, id, 'Anlamca yakın (%${(score * 100).round()})'));
     }
   }
   links.removeWhere((l) =>

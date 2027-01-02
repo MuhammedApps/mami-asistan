@@ -188,6 +188,8 @@ class _BrainPainter extends CustomPainter {
 
 class _BrainScreenState extends State<BrainScreen> {
   String _query = '';
+  String _layoutKey = '';
+  Map<String, Offset> _layout = const {};
   static const _size = 640.0;
 
   Future<void> _edit(AppState app, BrainEdit edit) async {
@@ -289,21 +291,35 @@ class _BrainScreenState extends State<BrainScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     if (!app.settings.brainMap) return _off(app, 'Brain Map');
-    final g = buildBrain(app.stores, app.stores.brain.items);
+    final g = buildBrain(app.stores, app.stores.brain.items,
+        vectors: app.brainVectors);
     final found = g.search(_query);
     final matches = {for (final n in found) n.id};
-    final at = brainLayout(g, _size);
+    // Yerleşim yalnız veri değişince hesaplanır (eski bilgisayarlar için).
+    final key = '${[for (final n in g.nodes) n.id]}'
+        '${[for (final l in g.links) '${l.a}>${l.b}']}';
+    if (key != _layoutKey) {
+      _layoutKey = key;
+      _layout = brainLayout(g, _size);
+    }
+    final at = _layout;
     return MamiPage(title: 'Brain Map', children: [
       Text(
           'Bağlar ortak kelimelerden çıkarılır; anlam analizi değildir. '
-          'Bir noktaya dokunun. Hiçbir şey internete gönderilmez.',
+          'Bir noktaya dokunun. "Anlamca bağla" seçilmedikçe hiçbir şey '
+          'gönderilmez.',
           style: TextStyle(color: MamiColors.muted)),
       const SizedBox(height: 8),
       TextField(
           decoration: const InputDecoration(
               labelText: 'Ara', prefixIcon: Icon(Icons.search)),
           onChanged: (v) => setState(() => _query = v)),
-      const SizedBox(height: 8),
+      Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+              icon: const Icon(Icons.auto_awesome),
+              label: Text(app.brainBusy ? 'Bağlanıyor…' : 'Anlamca bağla'),
+              onPressed: app.brainBusy ? null : app.linkByMeaning)),
       if (g.nodes.isEmpty)
         emptyNote('Not, görev veya sohbet ekledikçe harita oluşur.')
       else
@@ -323,9 +339,13 @@ class _BrainScreenState extends State<BrainScreen> {
                       }
                     }
                   },
-                  child: CustomPaint(
-                      size: const Size.square(_size),
-                      painter: _BrainPainter(g, at, matches)),
+                  child: Semantics(
+                    label: 'Bağlantı haritası: ${g.nodes.length} kayıt, '
+                        '${g.links.length} bağ. Liste aşağıdadır.',
+                    child: CustomPaint(
+                        size: const Size.square(_size),
+                        painter: _BrainPainter(g, at, matches)),
+                  ),
                 ),
               ),
             ),

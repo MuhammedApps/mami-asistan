@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'documents.dart';
+import 'extras.dart';
 import 'backup.dart';
 import 'gemini.dart';
 import 'history.dart';
@@ -71,6 +72,31 @@ class AssistantController {
   /// Kalkan açık mı? (Eski iletiler ve kayıtlı bilgiler de gizlenir.)
   bool Function()? shield;
   bool get _shielded => shield?.call() ?? false;
+
+  dynamic _masked(dynamic v) => switch (v) {
+        String s => maskSensitive(s),
+        Map m => {for (final e in m.entries) '${e.key}': _masked(e.value)},
+        List l => [for (final e in l) _masked(e)],
+        _ => v,
+      };
+
+  /// Büyük ses/video: Files API ile yükler, yanıttan sonra siler.
+  Future<String> askLarge(String prompt, Attachment file) async {
+    final allowed = await _consent('Google Gemini', prompt, file);
+    if (allowed == null) return 'Gönderilmedi.';
+    final files = GeminiFiles(await apiKey());
+    final up = await files.upload(await readFile(file.path), file.mime);
+    try {
+      return await _once([
+        {
+          'fileData': {'mimeType': file.mime, 'fileUri': up.uri}
+        },
+        {'text': allowed}
+      ]);
+    } finally {
+      await files.delete(up.name);
+    }
+  }
 
   /// İçerik yazmadan işlem geçmişine ekler.
   Future<void> audit(String what) async {
@@ -1057,7 +1083,8 @@ class AssistantController {
           'functionResponse': {
             'name': call['name'],
             if (call['id'] != null) 'id': call['id'],
-            'response': result,
+            // Araçla okunan notlar da Kalkan'dan geçer.
+            'response': _shielded ? _masked(result) : result,
           }
         });
       }

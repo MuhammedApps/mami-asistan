@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cryptography/cryptography.dart';
 
 import 'brain.dart';
+import 'extras.dart';
 import 'library.dart';
 import 'models.dart';
 import 'privacy.dart';
@@ -164,6 +165,9 @@ class Stores {
             BrainEdit.fromJson, (e) => e.toJson()),
         routines = JsonList(File('${dir.path}/otomasyonlar.json'),
             Routine.fromJson, (r) => r.toJson(),
+            vault: vault, plainFallback: true),
+        projects = JsonList(File('${dir.path}/projeler.json'), Project.fromJson,
+            (p) => p.toJson(),
             vault: vault, plainFallback: true);
 
   final JsonList<Conversation> chats;
@@ -176,6 +180,7 @@ class Stores {
   final JsonList<AuditEntry> audit;
   final JsonList<BrainEdit> brain;
   final JsonList<Routine> routines;
+  final JsonList<Project> projects;
 
   Future<void> load() async {
     await Future.wait([
@@ -189,6 +194,7 @@ class Stores {
       audit.load(),
       brain.load(),
       routines.load(),
+      projects.load(),
     ]);
   }
 }

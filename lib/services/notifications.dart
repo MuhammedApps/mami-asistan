@@ -56,6 +56,31 @@ class LinuxScheduler implements ReminderScheduler {
   @override
   Future<void> cancel(Reminder r) async {}
 
+  /// Uygulama kapalıyken de gösterilecek tek seferlik bildirim (systemd).
+  /// [at] null ise iptal eder.
+  static Future<void> timer(String id, DateTime? at, String text) async {
+    final unit = 'mami-${id.replaceAll(RegExp(r'[^A-Za-z0-9-]'), '-')}';
+    String two(int v) => v.toString().padLeft(2, '0');
+    try {
+      await Process.run('systemctl', ['--user', 'stop', '$unit.timer']);
+      if (at == null) return;
+      await Process.run('systemd-run', [
+        '--user',
+        '--unit=$unit',
+        '--on-calendar=${at.year}-${two(at.month)}-${two(at.day)} '
+            '${two(at.hour)}:${two(at.minute)}:00',
+        'notify-send',
+        '-a',
+        'MAMI',
+        'Otomasyon',
+        '--',
+        text,
+      ]);
+    } on ProcessException {
+      // systemd yoksa yalnız uygulama açıkken çalışır.
+    }
+  }
+
   static Future<void> notify(String text) async {
     try {
       await Process.run('notify-send', ['-a', 'MAMI', 'Hatırlatıcı', '--', text]);

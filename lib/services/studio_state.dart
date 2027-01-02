@@ -18,6 +18,9 @@ class StudioState {
   String diff = '';
   String proposal = '';
   String proposalPath = '';
+  String prUrl = '';
+  String prBranch = '';
+  String prChecks = '';
   bool codeBusy = false;
   String? codeError;
 

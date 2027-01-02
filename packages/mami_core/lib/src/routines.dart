@@ -117,8 +117,8 @@ class Routine {
       value.trim().isNotEmpty &&
       _plain(said) == _plain(value);
 
-  /// Günlük tetik: saati gelmiş ve bugün çalışmamış. Saatten 10 dakikadan
-  /// fazla geçtiyse (uygulama kapalıydı) o gün atlanır.
+  /// Günlük tetik: saati gelmiş ve bugün çalışmamış. Saatten 2 saatten fazla
+  /// geçtiyse o gün atlanır.
   bool due(DateTime now) {
     if (!active || trigger != TriggerType.daily) return false;
     if (weekdaysOnly && now.weekday > DateTime.friday) return false;
@@ -127,7 +127,24 @@ class Routine {
     final at = DateTime(
         now.year, now.month, now.day, int.parse(m[1]!), int.parse(m[2]!));
     final late = now.difference(at);
-    return !late.isNegative && late.inMinutes < 10;
+    return !late.isNegative && late.inMinutes < 120;
+  }
+
+  /// Uygulama kapalıyken hatırlatmak için bir sonraki çalışma zamanı.
+  DateTime? nextRun(DateTime now) {
+    if (!active || trigger != TriggerType.daily) return null;
+    final m = RegExp(r'^(\d{1,2})[:.](\d{2})$').firstMatch(value.trim());
+    if (m == null) return null;
+    for (var d = 0; d < 8; d++) {
+      final at = DateTime(now.year, now.month, now.day + d, int.parse(m[1]!),
+          int.parse(m[2]!));
+      if (at.isAfter(now) &&
+          !(weekdaysOnly && at.weekday > DateTime.friday) &&
+          lastDay != dayOf(at)) {
+        return at;
+      }
+    }
+    return null;
   }
 
   void record(RunRecord r) {

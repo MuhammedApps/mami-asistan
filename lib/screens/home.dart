@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mami_core/mami_core.dart';
 
 import '../app_state.dart';
+import '../widgets/search.dart';
 import '../services/system_stats.dart';
 import '../services/voice.dart';
 import '../theme.dart';
@@ -154,6 +155,44 @@ class _HomeScreenState extends State<HomeScreen> {
     ], action: 'Tümü', onAction: () => app.go(Section.reminders));
   }
 
+  Future<void> _notices(AppState app) => showDialog<void>(
+      context: context,
+      builder: (d) => SimpleDialog(title: const Text('Bildirimler'), children: [
+            for (final n in app.controller.unread)
+              ListTile(
+                  title: Text('${n.app} – ${n.title}'),
+                  subtitle: Text(n.text)),
+            for (final r in app.controller.upcomingReminders.take(5))
+              ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: Text(r.text),
+                  subtitle: Text(trWhen(r.at, DateTime.now()))),
+            if (app.controller.unread.isEmpty &&
+                app.controller.upcomingReminders.isEmpty)
+              const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('Yeni bildirim yok.')),
+          ]));
+
+  Widget _projects(AppState app) {
+    final list = app.stores.projects.items.take(3).toList();
+    return _panel('PROJE MERKEZİ', [
+      if (list.isEmpty) _muted('Henüz proje yok.'),
+      for (final p in list)
+        _line(Icons.workspaces_outline,
+            '${p.name} · ${p.taskIds.length} görev'),
+    ], action: 'Aç', onAction: () => app.go(Section.projects));
+  }
+
+  Widget _brain(AppState app) {
+    final graph = buildBrain(app.stores, app.stores.brain.items, limit: 40);
+    return _panel('BRAIN MAP', [
+      _muted('${graph.nodes.length} kayıt · ${graph.links.length} bağlantı'),
+      for (final l in graph.links.take(2))
+        _line(Icons.link, l.reason),
+    ], action: 'Haritayı aç', onAction: () => app.go(Section.brain));
+  }
+
   Widget _cards(AppState app) {
     final cards = <(IconData, String, String, VoidCallback)>[
       (Icons.chat_bubble_outline, 'Sohbet Başlat', 'MAMI ile konuş', () {
@@ -166,6 +205,8 @@ class _HomeScreenState extends State<HomeScreen> {
           () => _ask(app, 'Araştırılacak konu', 'araştır: ')),
       (Icons.note_add_outlined, 'Not Ekle', 'Hızlı not al',
           () => _ask(app, 'Yeni not', 'not al: ')),
+      (Icons.terminal, 'Komut Çalıştır', 'Sesli komut yaz',
+          () => _ask(app, 'Komut (ör. sesi 40 yap)', '')),
     ];
     return Wrap(spacing: 8, runSpacing: 8, children: [
       for (final c in cards)
@@ -273,9 +314,31 @@ class _HomeScreenState extends State<HomeScreen> {
           _muted('Bugün sana nasıl yardımcı olabilirim?'),
         ]),
       ),
-      if (!widget.compact)
-        Text('${trTime(now)}  ·  ${trDate(now)}',
-            style: const TextStyle(fontSize: 13)),
+      IconButton(
+          tooltip: 'Ara (Ctrl+K)',
+          icon: const Icon(Icons.search),
+          onPressed: () => showMamiSearch(context, app)),
+      IconButton(
+          tooltip: 'Bildirimler',
+          icon: Badge(
+              isLabelVisible: app.controller.unread.isNotEmpty,
+              label: Text('${app.controller.unread.length}'),
+              child: const Icon(Icons.notifications_none)),
+          onPressed: () => _notices(app)),
+      if (!widget.compact) ...[
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${trTime(now)}  ·  ${trDate(now)}',
+              style: const TextStyle(fontSize: 13)),
+          if (app.placeWeather.isNotEmpty) _muted(app.placeWeather),
+        ]),
+        const SizedBox(width: 8),
+      ],
+      IconButton(
+          tooltip: name.isEmpty ? 'Profil' : 'Profil: $name',
+          icon: CircleAvatar(
+              radius: 15,
+              child: Text(name.isEmpty ? 'M' : name.characters.first)),
+          onPressed: () => app.go(Section.profile)),
     ]);
 
     return LayoutBuilder(builder: (context, box) {
@@ -300,6 +363,12 @@ class _HomeScreenState extends State<HomeScreen> {
             space,
             Expanded(child: _quick(app)),
           ]),
+          space,
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _projects(app)),
+            space,
+            Expanded(child: _brain(app)),
+          ]),
         ]);
       } else {
         body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -316,6 +385,10 @@ class _HomeScreenState extends State<HomeScreen> {
           _status(app),
           space,
           _quick(app),
+          space,
+          _projects(app),
+          space,
+          _brain(app),
         ]);
       }
       return ListView(

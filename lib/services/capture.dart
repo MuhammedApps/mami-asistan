@@ -64,12 +64,14 @@ class CaptureService {
     return '${directory.path}/${DateTime.now().millisecondsSinceEpoch}_$safe';
   }
 
-  Future<Attachment> _import(String path, String name) async {
+  Future<Attachment> _import(String path, String name,
+      [int maxBytes = maxAttachmentBytes]) async {
     if (mimeForName(name) == null) {
       throw CaptureException('Bu dosya türü desteklenmiyor: $name');
     }
-    if (await File(path).length() > maxAttachmentBytes) {
-      throw CaptureException('Dosya 14 MB sınırını aşıyor.');
+    if (await File(path).length() > maxBytes) {
+      throw CaptureException(
+          'Dosya ${maxBytes ~/ (1024 * 1024)} MB sınırını aşıyor.');
     }
     return _stored(await File(path).copy(await _target(name)));
   }
@@ -87,7 +89,8 @@ class CaptureService {
     return _stored(File(path));
   }
 
-  Future<Attachment?> pickFile({List<String>? extensions}) async {
+  Future<Attachment?> pickFile(
+      {List<String>? extensions, int maxBytes = maxAttachmentBytes}) async {
     final file = await openFile(acceptedTypeGroups: [
       XTypeGroup(
         label: 'Belge ve görseller',
@@ -100,7 +103,7 @@ class CaptureService {
       )
     ]);
     if (file == null) return null;
-    return _import(file.path, file.name);
+    return _import(file.path, file.name, maxBytes);
   }
 
   /// Ekran listesi (Hyprland, Sway, X11/XWayland). Bulunamazsa boş.

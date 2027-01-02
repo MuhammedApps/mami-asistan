@@ -157,6 +157,7 @@ Future<AppState> createState(Directory dir) async {
   state.deepModel = deepModel;
   state.deepRecognizer = deepRecognizer;
   state.mailPassword = SecureKeyStore('mail_password');
+  state.githubToken = SecureKeyStore('github_token');
   state.altKeys = {
     for (final name in altProviders.keys) name: SecureKeyStore('${name}_key')
   };
