@@ -15,6 +15,7 @@ import 'link.dart';
 import 'lists.dart';
 import 'modules.dart';
 import 'profile.dart';
+import 'routines.dart';
 import 'settings.dart';
 import 'tools.dart';
 
@@ -28,6 +29,9 @@ class Shell extends StatelessWidget {
         Section.profile => const ProfileScreen(),
         Section.tasks => const TasksScreen(),
         Section.reminders => const RemindersScreen(),
+        Section.automation =>
+          const RoutinesScreen(key: ValueKey(false), skill: false),
+        Section.skills => const RoutinesScreen(key: ValueKey(true), skill: true),
         Section.files => const FilesScreen(),
         Section.brain => const BrainScreen(),
         Section.research => const ResearchScreen(),

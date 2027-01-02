@@ -246,7 +246,13 @@ void main() {
       app.stores.memory.items
           .add(MemoryItem(id: '2', text: 'Robotik yarışması cuma günü'));
       await tester.pumpWidget(MamiApp(app));
-      for (final s in [Section.brain, Section.research, Section.security]) {
+      for (final s in [
+        Section.brain,
+        Section.research,
+        Section.security,
+        Section.automation,
+        Section.skills
+      ]) {
         app.go(s);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: s.label);

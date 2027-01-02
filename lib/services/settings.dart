@@ -30,6 +30,8 @@ class Settings {
   bool privacyShield = true;
   bool brainMap = true;
   bool deepResearch = true;
+  bool automations = true;
+  bool skills = true;
 
   /// Android: "Hey MAMI" sürekli dinlemesi.
   bool wakeEnabled = true;
@@ -137,6 +139,8 @@ class Settings {
       privacyShield = j['privacyShield'] as bool? ?? true;
       brainMap = j['brainMap'] as bool? ?? true;
       deepResearch = j['deepResearch'] as bool? ?? true;
+      automations = j['automations'] as bool? ?? true;
+      skills = j['skills'] as bool? ?? true;
       wakeEnabled = j['wakeEnabled'] as bool? ?? true;
       wakeWord = j['wakeWord'] as String? ?? defaultWakeWord;
       autoRun = j['autoRun'] as bool? ?? true;
@@ -197,6 +201,8 @@ class Settings {
       'privacyShield': privacyShield,
       'brainMap': brainMap,
       'deepResearch': deepResearch,
+      'automations': automations,
+      'skills': skills,
       'wakeEnabled': wakeEnabled,
       'wakeWord': wakeWord,
       'autoRun': autoRun,

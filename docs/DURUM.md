@@ -1,5 +1,9 @@
 # Durum: ne test edildi, ne eksik
 
+## 1.23.0 (2027-01-02)
+- Otomasyon (saat / açılış / elle, hafta içi koşulu) ve Yetenekler (kendi cümlenle adım listesi). Deneme + onay olmadan etkinleşmez; değişince onay düşer; etkili adımlar her çalışmada sorar; geçmiş, durdurma, eklenen kayıtları geri alma.
+- Sınır: yalnız uygulama açıkken çalışır; saatten 10 dk geçmişse o gün atlanır; kod çalıştıran eklenti yoktur.
+
 ## 1.22.0 (2027-01-02)
 - Gizlilik Kalkanı: hassas bilgi/dosya gönderiminden önce onay, gizleme, içeriksiz işlem geçmişi. Sınır: ses kaydı ve araçla okunan notlar taranmaz; adres yalnız "mahalle/sokak … no" biçiminde tanınır.
 - Brain Map: kelime eşleşmeli grafik (anlamsal değil); bağ kaldırma/ekleme, gizleme, kaynağa gitme.

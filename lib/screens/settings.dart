@@ -201,6 +201,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ('Brain Map', s.brainMap, (Settings s, bool v) => s.brainMap = v),
           ('Derin Araştırma', s.deepResearch,
               (Settings s, bool v) => s.deepResearch = v),
+          ('Otomasyon', s.automations,
+              (Settings s, bool v) => s.automations = v),
+          ('Yetenekler', s.skills, (Settings s, bool v) => s.skills = v),
         ])
           SwitchListTile(
               contentPadding: EdgeInsets.zero,

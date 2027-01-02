@@ -29,6 +29,8 @@ enum Section {
   brain('Brain Map', Icons.hub_outlined),
   research('Araştırma', Icons.travel_explore),
   security('Güvenlik', Icons.shield_outlined),
+  automation('Otomasyon', Icons.bolt_outlined),
+  skills('Yetenekler', Icons.extension_outlined),
   files('Dosyalar', Icons.folder_open),
   pdf('PDF Okuyucu', Icons.picture_as_pdf_outlined),
   link('Cihaz Eşleştirme', Icons.qr_code_2),
@@ -619,7 +621,10 @@ class AppState extends ChangeNotifier {
           const Duration(seconds: 8), (_) => _checkNotifications()))
       ..add(Timer.periodic(const Duration(seconds: 30), (_) => _checkStatus()))
       ..add(Timer.periodic(
-          const Duration(seconds: 15), (_) => _checkReminders()));
+          const Duration(seconds: 15), (_) => _checkReminders()))
+      ..add(Timer.periodic(
+          const Duration(seconds: 30), (_) => checkRoutines()));
+    Timer(const Duration(seconds: 5), () => checkRoutines(starting: true));
   }
 
   Future<void> _checkStatus() async {
@@ -712,6 +717,49 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  String? runningRoutine;
+
+  /// Etkili adım varsa her çalışmada önce sorulur.
+  Future<void> runRoutine(Routine r, {bool byUser = false}) async {
+    if (runningRoutine != null || !r.active) return;
+    runningRoutine = r.name;
+    notifyListeners();
+    try {
+      if (r.needsApproval(DateTime.now())) {
+        final context = navigatorKey.currentContext;
+        final ok = context != null &&
+            await confirmDialog(context, '"${r.name}" çalıştırılsın mı?',
+                r.steps.join('\n'),
+                ok: 'Çalıştır');
+        if (!ok) {
+          r.record(RunRecord(DateTime.now(), 'Onay verilmedi'));
+          await stores.routines.save();
+          return;
+        }
+      }
+      await controller.runRoutine(r, speak: byUser && settings.speakReplies);
+      if (!byUser) toast('${r.name}: ${r.history.first.result}');
+    } finally {
+      runningRoutine = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> checkRoutines({bool starting = false}) async {
+    final now = DateTime.now();
+    for (final r in [...stores.routines.items]) {
+      if (runningRoutine != null || controller.busy || micActive) return;
+      if (!(r.skill ? settings.skills : settings.automations)) continue;
+      if (starting && r.active && r.trigger == TriggerType.start) {
+        await runRoutine(r);
+      } else if (r.due(now)) {
+        r.lastDay = dayOf(now);
+        await stores.routines.save();
+        await runRoutine(r);
+      }
+    }
+  }
+
   void go(Section s) {
     section = s;
     notifyListeners();
@@ -730,6 +778,16 @@ class AppState extends ChangeNotifier {
   Future<void> send(String text) async {
     final attachment = pending;
     if (text.trim().isEmpty && attachment == null) return;
+    if (settings.skills && attachment == null) {
+      final skill = stores.routines.items
+          .where((r) => r.skill && r.matches(text))
+          .firstOrNull;
+      if (skill != null) {
+        section = Section.chat;
+        notifyListeners();
+        return runRoutine(skill, byUser: true);
+      }
+    }
     if (micActive) await voice.cancel();
     pending = null;
     section = Section.chat;

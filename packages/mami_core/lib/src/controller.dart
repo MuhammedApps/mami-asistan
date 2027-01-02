@@ -14,6 +14,7 @@ import 'offline.dart';
 import 'platform.dart';
 import 'privacy.dart';
 import 'research.dart';
+import 'routines.dart';
 import 'stores.dart';
 import 'voice_commands.dart';
 import 'wake_pc.dart';
@@ -110,6 +111,64 @@ class AssistantController {
     await audit('$provider: mesaj gönderildi'
         '${file == null ? '' : ' (dosya ekli)'}');
     return out;
+  }
+
+  bool _routineCancelled = false;
+  void cancelRoutine() {
+    _routineCancelled = true;
+    stop();
+  }
+
+  Set<String> _recordIds() => {
+        for (final t in stores.tasks.items) 'task:${t.id}',
+        for (final r in stores.reminders.items) 'reminder:${r.id}',
+        for (final m in stores.memory.items) 'note:${m.id}',
+      };
+
+  /// Adımları sırayla çalıştırır. Onay arayüzde, çağırmadan önce alınır.
+  Future<void> runRoutine(Routine r, {bool speak = false}) async {
+    _routineCancelled = false;
+    final before = _recordIds();
+    var done = 0;
+    var result = 'Tamamlandı';
+    for (final step in [...r.steps]) {
+      if (_routineCancelled) {
+        result = 'Durduruldu';
+        break;
+      }
+      await send(step, speak: speak);
+      final last = current?.messages.lastOrNull;
+      if (last == null || last.isError) {
+        result = 'Hata: ${last?.text ?? 'yanıt yok'}';
+        break;
+      }
+      done++;
+    }
+    r.record(RunRecord(now(), '$result ($done/${r.steps.length} adım)',
+        _recordIds().difference(before).toList()));
+    await audit('${r.skill ? 'Yetenek' : 'Otomasyon'} çalıştı: ${r.name}');
+    await stores.routines.save();
+    onChange();
+  }
+
+  /// Çalıştırmanın eklediği görev, hatırlatıcı ve notları siler.
+  Future<void> undoRun(RunRecord run) async {
+    stores.tasks.items.removeWhere((t) => run.created.contains('task:${t.id}'));
+    for (final r in stores.reminders.items
+        .where((r) => run.created.contains('reminder:${r.id}'))
+        .toList()) {
+      await scheduler.cancel(r);
+      stores.reminders.items.remove(r);
+    }
+    stores.memory.items.removeWhere((m) => run.created.contains('note:${m.id}'));
+    run.created = [];
+    await Future.wait([
+      stores.tasks.save(),
+      stores.reminders.save(),
+      stores.memory.save(),
+      stores.routines.save(),
+    ]);
+    onChange();
   }
 
   /// Kullanıcının yazdığı metin için Kalkan onayı (Derin Araştırma).
