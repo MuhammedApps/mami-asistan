@@ -13,6 +13,7 @@ import 'camera_panel.dart';
 import 'chat.dart';
 import 'home.dart';
 import 'hub.dart';
+import 'webcams.dart';
 import 'link.dart';
 import 'lists.dart';
 import 'modules.dart';
@@ -41,6 +42,7 @@ class Shell extends StatelessWidget {
         Section.creator => const CreatorScreen(),
         Section.projects => const ProjectsScreen(),
         Section.email => const EmailScreen(),
+        Section.webcams => const WebcamsScreen(),
         Section.files => const FilesScreen(),
         Section.brain => const BrainScreen(),
         Section.research => const ResearchScreen(),

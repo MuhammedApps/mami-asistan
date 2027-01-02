@@ -209,6 +209,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ('Kod Atölyesi', s.codeShop, (Settings s, bool v) => s.codeShop = v),
           ('İçerik Stüdyosu', s.creator,
               (Settings s, bool v) => s.creator = v),
+          ('Kameralar', s.webcams, (Settings s, bool v) => s.webcams = v),
         ])
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -507,6 +508,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: const InputDecoration(labelText: 'E-posta adresi'),
             onChanged: (v) => _change(app, (s) => s.mailUser = v.trim())),
         _SecretField(label: 'Uygulama şifresi', store: app.mailPassword),
+      ]),
+      block('KAMERALAR', [
+        Text(
+            'Dünya haritasında, kamera sahibinin Windy.com\'da paylaştığı '
+            'halka açık kameraları gösterir. Ücretsiz bir anahtar için '
+            'api.windy.com/webcams adresinden "Webcams API" anahtarı alın.',
+            style: TextStyle(color: MamiColors.muted, fontSize: 12)),
+        _SecretField(label: 'Windy API anahtarı', store: app.windyKey),
         TextFormField(
             initialValue: s.mailHost,
             decoration: const InputDecoration(labelText: 'IMAP sunucusu'),

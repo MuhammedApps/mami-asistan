@@ -257,7 +257,8 @@ void main() {
         Section.code,
         Section.creator,
         Section.projects,
-        Section.email
+        Section.email,
+        Section.webcams
       ]) {
         app.go(s);
         await tester.pumpAndSettle();

@@ -1,4 +1,4 @@
-# Teslim raporu – PDF talimatları (2 Ocak 2027, sürüm 1.25.0)
+# Teslim raporu – PDF talimatları (2 Ocak 2027, sürüm 1.26.0)
 
 "Test" sütunu otomatik testtir. **Aşağıdaki yeni özelliklerin hiçbiri gerçek telefonda veya bilgisayarda denenmedi**; gerçek Gemini, DuckDuckGo ve GitHub yanıtlarıyla da denenmedi (testler taklit yanıt kullanır).
 
@@ -15,6 +15,7 @@
 | İçerik Stüdyosu | Yazıldı | Video kurgusu yok; 100 MB |
 | E-posta taslağı | Yazıldı | Göndermez |
 | Hız (eski bilgisayar), ekran okuyucu | **Ölçülmedi** | Gerçek cihazda denenmeli |
+| Kameralar (dünya haritası) | Yazıldı | Windy API anahtarı gerekir; küçük mahallelerde kamera olmayabilir |
 
 ## Önceki özellikler
 Sohbet, ses, komutlar, hafıza, PDF, eşleştirme, kamera, arama/SMS, hatırlatıcılar kodda duruyor ve eski otomatik testler geçiyor. Gerçek cihaz durumu için docs/DURUM.md.

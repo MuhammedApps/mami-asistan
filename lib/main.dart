@@ -158,6 +158,8 @@ Future<AppState> createState(Directory dir) async {
   state.deepRecognizer = deepRecognizer;
   state.mailPassword = SecureKeyStore('mail_password');
   state.githubToken = SecureKeyStore('github_token');
+  state.windyKey = SecureKeyStore('windy_api_key');
+  controller.webcamKey = state.windyKey!.read;
   state.altKeys = {
     for (final name in altProviders.keys) name: SecureKeyStore('${name}_key')
   };

@@ -18,6 +18,7 @@ import 'research.dart';
 import 'routines.dart';
 import 'stores.dart';
 import 'voice_commands.dart';
+import 'webcams.dart';
 import 'wake_pc.dart';
 import 'turkish.dart';
 import 'weather.dart';
@@ -40,8 +41,17 @@ class AssistantController {
     this.fast,
     this.webSearch,
     WeatherService? weather,
+    WebcamService? webcams,
   })  : now = clock ?? DateTime.now,
-        weather = weather ?? WeatherService();
+        weather = weather ?? WeatherService(),
+        webcams = webcams ?? WebcamService();
+
+  /// Windy.com Webcams API anahtarı (kullanıcının kendi, ücretsiz anahtarı).
+  Future<String> Function()? webcamKey;
+  WebcamService webcams;
+
+  /// Yer adı → koordinat; testte sahte bir sonuçla değiştirilebilir.
+  Future<GeoPlace?> Function(String) geocode = geocodePlace;
 
   final WeatherService weather;
 
@@ -424,7 +434,7 @@ class AssistantController {
             ? await forwarded
             : ask != null
                 ? camera!(ask)
-                : await _runCommand(command!);
+                : await _runCommand(command!, reply);
         reply.isPrivate = command is ReadNotificationsCommand ||
             command is MailCommand ||
             (command is BriefingCommand &&
@@ -493,7 +503,7 @@ class AssistantController {
 
   // ---------------------------------------------------------- Çevrimdışı
 
-  Future<String> _runCommand(Command c) async {
+  Future<String> _runCommand(Command c, ChatMessage reply) async {
     switch (c) {
       case SmallTalkCommand(:final answer):
         return answer;
@@ -551,6 +561,25 @@ class AssistantController {
         return _readNotifications(messagesOnly);
       case BriefingCommand():
         return briefing();
+      case WebcamCommand(:final place):
+        final geo = await geocode(place);
+        if (geo == null) return '"$place" adlı yeri bulamadım.';
+        try {
+          final cams = await webcams.nearby(
+              await webcamKey?.call() ?? '', geo.lat, geo.lon);
+          if (cams.isEmpty) {
+            return "${geo.name} yakınında Windy'de kayıtlı halka açık bir "
+              'kamera bulamadım.';
+          }
+          reply.sources = [
+            for (final c in cams) Source('${c.title} — ${c.place}', c.pageUrl)
+          ];
+          return "${geo.name} yakınında ${cams.length} kamera buldum "
+              '(Windy.com, kamera sahiplerinin paylaştığı halka açık '
+              'görüntüler). Aşağıdaki bağlantılardan canlı izleyebilirsiniz.';
+        } on WebcamException catch (e) {
+          return '$e';
+        }
       case SetCityCommand(:final city):
         await _setFact(_cityPrefix, city);
         return 'Şehrinizi $city olarak kaydettim.';

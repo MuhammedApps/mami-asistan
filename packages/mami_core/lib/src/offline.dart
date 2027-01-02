@@ -170,6 +170,12 @@ class RemoteCommand extends Command {
   final DeviceAction action;
 }
 
+/// "Esenyurt kameralarını göster": Windy.com'daki halka açık kameralar.
+class WebcamCommand extends Command {
+  const WebcamCommand(this.place);
+  final String place;
+}
+
 /// Tanınmazsa null döner (mesaj Gemini'ye gider).
 Command? parseCommand(String input, DateTime now) {
   final text = input.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -232,6 +238,14 @@ Command? parseCommand(String input, DateTime now) {
   if (rest != null) return AddTaskCommand(rest);
   rest = after(RegExp(r'^(not al|not ekle)\s*[:,-]?\s+'));
   if (rest != null) return RememberCommand(rest, isNote: true);
+  rest = after(RegExp(r'^(kameralar|kamera|canlı kamera(lar)?)\s*[:,-]?\s+'));
+  if (rest != null) return WebcamCommand(rest);
+  final webcam = RegExp(
+          r'^(.{2,40}?) (?:canlı )?kameralar[ıi]n[ıi]\s*(göster|aç|bul)?$')
+      .firstMatch(low);
+  if (webcam != null) {
+    return WebcamCommand(text.substring(0, webcam[1]!.length));
+  }
   if (RegExp(r'^(benim )?(adım|ismim) (ne|neydi)$').hasMatch(low)) {
     return const AboutMeCommand(nameOnly: true);
   }

@@ -36,6 +36,7 @@ class Settings {
   bool coach = true;
   bool codeShop = true;
   bool creator = true;
+  bool webcams = true;
 
   /// Android: "Hey MAMI" sürekli dinlemesi.
   bool wakeEnabled = true;
@@ -149,6 +150,7 @@ class Settings {
       coach = j['coach'] as bool? ?? true;
       codeShop = j['codeShop'] as bool? ?? true;
       creator = j['creator'] as bool? ?? true;
+      webcams = j['webcams'] as bool? ?? true;
       wakeEnabled = j['wakeEnabled'] as bool? ?? true;
       wakeWord = j['wakeWord'] as String? ?? defaultWakeWord;
       autoRun = j['autoRun'] as bool? ?? true;
@@ -215,6 +217,7 @@ class Settings {
       'coach': coach,
       'codeShop': codeShop,
       'creator': creator,
+      'webcams': webcams,
       'wakeEnabled': wakeEnabled,
       'wakeWord': wakeWord,
       'autoRun': autoRun,

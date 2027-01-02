@@ -1,5 +1,11 @@
 # Durum: ne test edildi, ne eksik
 
+## 1.26.0 (2027-01-02): Kameralar (dünya haritası)
+- Yeni "Kameralar" bölümü: dünya haritasında (OpenStreetMap), aranan şehir/ilçenin Windy.com'da kayıtlı, kamera sahibinin kendi paylaştığı halka açık kameraları. Sohbette "Esenyurt kameralarını göster" de aynı şekilde çalışır, bulunan kameraları bağlantı olarak ekler.
+- Kasıtlı olarak YAPILMADI: rastgele/izinsiz IP kameralarını tarayan bir "mahalledeki her kamera" özelliği. Bu, kamera sahiplerinin haberi olmadan ev/sokak gözetlemeye yarayabileceği için eklenmedi; bunun yerine kamera sahibinin bilerek yayınladığı, Windy.com'a kayıtlı kameralar kullanılıyor.
+- Gerekli: Ayarlar > Kameralar'dan ücretsiz bir Windy Webcams API anahtarı (api.windy.com/webcams). Anahtar yalnızca cihazda güvenli kasada tutulur.
+- Sınır: bazı küçük mahallelerde Windy'de kayıtlı kamera olmayabilir; yer adı bulma (Open-Meteo) her mahalleyi tanımayabilir. Gerçek cihazda henüz denenmedi.
+
 ## 1.25.0 (2027-01-02): eksiklerin tamamlanması
 - Proje Merkezi, e-posta taslağı (gönderme yok), ana ekranda arama (Ctrl+K), bildirim, hava, profil, Proje/Brain Map kartları, Komut Çalıştır.
 - Kod Atölyesi: kullanıcının GitHub anahtarıyla yeni `mami/` dalı ve PR; PR test sonuçları.

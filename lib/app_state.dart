@@ -40,6 +40,7 @@ enum Section {
   creator('İçerik Stüdyosu', Icons.movie_outlined),
   projects('Proje Merkezi', Icons.workspaces_outline),
   email('E-posta', Icons.mail_outline),
+  webcams('Kameralar', Icons.public),
   files('Dosyalar', Icons.folder_open),
   pdf('PDF Okuyucu', Icons.picture_as_pdf_outlined),
   link('Cihaz Eşleştirme', Icons.qr_code_2),
@@ -759,6 +760,7 @@ class AppState extends ChangeNotifier {
 
   /// GitHub anahtarı güvenli kasada tutulur; yalnız api.github.com'a gider.
   KeyStore? githubToken;
+  KeyStore? windyKey;
 
   /// Uygulama kapalıyken günlük otomasyonun saatinde bildirim gösterir.
   Future<void> scheduleRoutineNotices() async {
@@ -892,6 +894,37 @@ class AppState extends ChangeNotifier {
   }
 
   final studio = StudioState();
+
+  List<Webcam> webcamResults = const [];
+  bool webcamBusy = false;
+  String? webcamError;
+
+  Future<void> searchWebcams(String place) async {
+    if (webcamBusy) return;
+    webcamBusy = true;
+    webcamError = null;
+    notifyListeners();
+    try {
+      final geo = await controller.geocode(place);
+      if (geo == null) {
+        webcamError = '"$place" adlı yeri bulamadım.';
+        webcamResults = const [];
+      } else {
+        final key = await controller.webcamKey?.call() ?? '';
+        webcamResults =
+            await controller.webcams.nearby(key, geo.lat, geo.lon, limit: 16);
+        if (webcamResults.isEmpty) {
+          webcamError =
+              "${geo.name} yakınında Windy'de kayıtlı bir kamera bulamadım.";
+        }
+      }
+    } on WebcamException catch (e) {
+      webcamError = '$e';
+      webcamResults = const [];
+    }
+    webcamBusy = false;
+    notifyListeners();
+  }
 
   Future<void> startMission(String request) async {
     request = request.trim();

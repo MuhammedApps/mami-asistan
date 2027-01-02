@@ -31,3 +31,4 @@ export 'src/privacy.dart';
 export 'src/routines.dart';
 export 'src/studio.dart';
 export 'src/extras.dart';
+export 'src/webcams.dart';
