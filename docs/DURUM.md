@@ -1,5 +1,12 @@
 # Durum: ne test edildi, ne eksik
 
+## 1.21.0: yeni ana sayfa ve robot küre
+
+- Onaylanan tasarıma göre Ana Sayfa, mobil alt gezinme ve robot yüzlü küre.
+- Sistem durumu gerçek değerlerdir; Android CPU ve sıcaklık vermediği için gösterilmez.
+- Ses seçimi (otomatik, erkek, kadın, cihaz) tema değişince korunur.
+- Gerçek cihazda denenmedi.
+
 ## 1.20.0: yankı koruması, renkler, kadın sesi
 
 - MAMI konuşurken ve hemen ardından mikrofon açılmaz; kendi cümlesine benzeyen duyum atılır.

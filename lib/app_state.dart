@@ -21,6 +21,7 @@ import 'theme.dart';
 import 'widgets/dialogs.dart';
 
 enum Section {
+  home('Ana Sayfa', Icons.home_outlined),
   chat('Sohbet', Icons.chat_bubble_outline),
   profile('Beni Tanı', Icons.person_outline),
   tasks('Görevler', Icons.check_box_outlined),

@@ -279,6 +279,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: const Text('Kapalıyken cihazın sistem sesi kullanılır'),
             value: s.ownVoice,
             onChanged: (v) => _change(app, (s) => s.ownVoice = v)),
+        DropdownButtonFormField<String>(
+          initialValue: s.voiceChoice,
+          decoration: const InputDecoration(labelText: 'MAMI sesi'),
+          items: const [
+            DropdownMenuItem(
+                value: '', child: Text('Otomatik (pembede kadın)')),
+            DropdownMenuItem(value: 'erkek', child: Text('Erkek')),
+            DropdownMenuItem(value: 'kadin', child: Text('Kadın')),
+            DropdownMenuItem(value: 'cihaz', child: Text('Cihazın sesi')),
+          ],
+          onChanged: (v) => _change(app, (s) => s.voiceChoice = v!),
+        ),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Sürekli sohbet'),
@@ -601,12 +613,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 selected: s.accent == c.$1,
                 onSelected: (_) => app.setAccent(c.$1)),
         ]),
-        if (s.accent == 'pembe' && app.femaleModel != null) ...[
+        if (s.femaleVoice && app.femaleModel != null) ...[
           const SizedBox(height: 8),
           Text(
               app.femaleModel!.installed
                   ? 'MAMI kadın sesiyle konuşuyor.'
-                  : 'Pembede kadın sesi kullanılır. Çevrim dışı doğal ses için '
+                  : 'Çevrim dışı doğal kadın sesi için '
                       'indirin (yaklaşık 145 MB, bir kez). İndirilene kadar '
                       'cihazın sesi kullanılır.',
               style: TextStyle(color: MamiColors.muted, fontSize: 12)),

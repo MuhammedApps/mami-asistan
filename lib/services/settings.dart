@@ -47,6 +47,17 @@ class Settings {
   bool ownEngine = true;
   bool ownVoice = true;
 
+  /// MAMI sesi: '' otomatik (pembede kadın), 'erkek', 'kadin', 'cihaz'.
+  String voiceChoice = '';
+
+  /// Elle yapılan seçim tema değişince ezilmez.
+  bool get femaleVoice =>
+      voiceChoice == 'kadin' ||
+      (voiceChoice.isEmpty &&
+          accent == 'pembe' &&
+          ownVoice &&
+          voiceName.isEmpty);
+
   /// İnternetli tanıyıcı ve daha güçlü yanıt modeli.
   bool strongListening = true;
 
@@ -129,6 +140,7 @@ class Settings {
       screenTarget = j['screenTarget'] as String? ?? '';
       ownEngine = j['ownEngine'] as bool? ?? true;
       ownVoice = j['ownVoice'] as bool? ?? true;
+      voiceChoice = j['voiceChoice'] as String? ?? '';
       strongListening = j['strongListening'] as bool? ?? true;
       deepListening = j['deepListening'] as bool? ?? true;
       locationCity = j['locationCity'] as String? ?? '';
@@ -185,6 +197,7 @@ class Settings {
       'screenTarget': screenTarget,
       'ownEngine': ownEngine,
       'ownVoice': ownVoice,
+      'voiceChoice': voiceChoice,
       'strongListening': strongListening,
       'deepListening': deepListening,
       'locationCity': locationCity,

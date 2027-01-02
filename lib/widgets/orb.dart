@@ -95,186 +95,119 @@ class OrbPainter extends CustomPainter {
   final AssistantState state;
   final double Function() level;
 
-  static final List<(double, double, double)> _points = () {
-    const n = 44;
-    final golden = pi * (3 - sqrt(5));
-    return [
-      for (var i = 0; i < n; i++)
-        () {
-          final y = 1 - (i + 0.5) * 2 / n;
-          final r = sqrt(1 - y * y);
-          return (cos(golden * i) * r, y, sin(golden * i) * r);
-        }()
-    ];
-  }();
-
-  static final List<(int, int)> _edges = () {
-    final out = <(int, int)>[];
-    for (var i = 0; i < _points.length; i++) {
-      for (var j = i + 1; j < _points.length; j++) {
-        final a = _points[i], b = _points[j];
-        final dx = a.$1 - b.$1, dy = a.$2 - b.$2, dz = a.$3 - b.$3;
-        if (dx * dx + dy * dy + dz * dz < 0.42) out.add((i, j));
-      }
-    }
-    return out;
-  }();
-
+  /// Tasarımdaki robot yüzlü enerji küresi. Bulanıklaştırma yok; eski
+  /// donanımda ucuz kalır.
   @override
   void paint(Canvas canvas, Size size) {
     final t = time.value;
     final audio = level();
     final pulse = switch (state) {
       AssistantState.idle => sin(t * 1.6) * 0.012,
-      AssistantState.listening => audio * 0.10 + sin(t * 4) * 0.008,
+      AssistantState.listening => audio * 0.08 + sin(t * 4) * 0.008,
       AssistantState.thinking => sin(t * 2.2) * 0.02,
       AssistantState.speaking =>
-        audio * 0.06 + (sin(t * 7) * sin(t * 3.1)).abs() * 0.045,
+        audio * 0.05 + (sin(t * 7) * sin(t * 3.1)).abs() * 0.035,
     };
-    // Kürenin altında platform için yer bırakılır.
-    final base = min(size.width / 2.45, size.height / 2.85);
+    final base = min(size.width, size.height) / 2.4;
     if (base <= 4) return;
     final r = base * (1 + pulse);
-    final c = Offset(size.width / 2, min(size.height / 2, base * 1.3));
+    final c = size.center(Offset.zero);
     final fill = Paint();
-    final line = Paint()..style = PaintingStyle.stroke;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
 
-    // Işık sütunu ve platform halkaları.
-    final floor = Offset(c.dx, c.dy + base * 1.33);
-    final beam = Rect.fromLTRB(
-        c.dx - base * 0.07, c.dy + base * 0.9, c.dx + base * 0.07, floor.dy);
-    canvas.drawRect(
-        beam,
-        fill
-          ..shader = LinearGradient(colors: [
-            MamiColors.cyan.withValues(alpha: 0),
-            MamiColors.cyan.withValues(alpha: 0.7),
-            MamiColors.cyan.withValues(alpha: 0),
-          ]).createShader(beam));
-    fill.shader = null;
-    for (var i = 0; i < 4; i++) {
-      final w = base * (0.5 + i * 0.42);
-      final wave = state == AssistantState.listening
-          ? audio * 6 * sin(t * 6 - i)
-          : 0.0;
-      canvas.drawOval(
-          Rect.fromCenter(center: floor, width: w + wave, height: w * 0.17),
-          line
-            ..strokeWidth = i == 0 ? 2.4 : 1.2
-            ..color = MamiColors.cyan.withValues(alpha: 0.75 - i * 0.17));
-    }
-
-    // Dış parıltı (bulanıklaştırma yerine degrade: eski donanımda ucuz).
-    final halo = Rect.fromCircle(center: c, radius: r * 1.28);
+    final halo = Rect.fromCircle(center: c, radius: r * 1.2);
     canvas.drawCircle(
         c,
-        r * 1.28,
+        r * 1.2,
         fill
           ..shader = RadialGradient(colors: [
             MamiColors.blue.withValues(alpha: 0),
-            MamiColors.blue.withValues(alpha: 0.38 + audio * 0.3),
+            MamiColors.blue.withValues(alpha: 0.30 + audio * 0.3),
             MamiColors.blue.withValues(alpha: 0),
-          ], stops: const [0.6, 0.78, 1]).createShader(halo));
-
-    final body = Rect.fromCircle(center: c, radius: r);
-    canvas.drawCircle(
-        c,
-        r,
-        fill
-          ..shader = RadialGradient(colors: [
-            MamiColors.tint(const Color(0xCC1B6FE0)),
-            MamiColors.tint(const Color(0x991244A8)),
-            MamiColors.tint(const Color(0xB31769D6)),
-            MamiColors.tint(const Color(0xF03FD9F5)),
-          ], stops: [0, 0.6, 0.86, 1]).createShader(body));
+          ], stops: const [0.6, 0.8, 1]).createShader(halo));
     fill.shader = null;
-    canvas.drawCircle(
-        c,
-        r,
-        line
-          ..strokeWidth = 2
-          ..color = MamiColors.tint(const Color(0xFF9FF1FF)));
 
-    // Dönen ağ: noktalar küre üzerinde 3B döndürülüp izdüşürülür.
-    final ry = t * 0.35, ca = cos(ry), sa = sin(ry);
-    const tilt = 0.35;
-    final ct = cos(tilt), st = sin(tilt);
-    final projected = [
-      for (final p in _points)
-        () {
-          final x = p.$1 * ca + p.$3 * sa;
-          final z = -p.$1 * sa + p.$3 * ca;
-          final y = p.$2 * ct - z * st;
-          return (
-            Offset(c.dx + x * r * 0.93, c.dy + y * r * 0.93),
-            p.$2 * st + z * ct
-          );
-        }()
-    ];
-    line.strokeWidth = 0.8;
-    for (final (i, j) in _edges) {
-      final depth = (projected[i].$2 + projected[j].$2) / 2;
-      line.color = MamiColors.tint(const Color(0xFF7FE3FF))
-          .withValues(alpha: 0.10 + (depth + 1) * 0.17);
-      canvas.drawLine(projected[i].$1, projected[j].$1, line);
-    }
-    for (var i = 0; i < projected.length; i++) {
-      final (pos, depth) = projected[i];
-      fill.color = Colors.white.withValues(alpha: 0.25 + (depth + 1) * 0.35);
-      canvas.drawCircle(pos, (i % 9 == 0 ? 2.8 : 1.4) * (1 + depth * 0.3), fill);
-    }
-
-    // Yörüngeler.
+    // Dönen halkalar.
     for (var i = 0; i < 3; i++) {
-      canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(i * pi / 3 + sin(t * 0.2 + i) * 0.15);
-      final orbit = Rect.fromCenter(
-          center: Offset.zero, width: r * 2.32, height: r * 0.78);
+      final radius = r * (1.14 - i * 0.09);
+      final turn = t * (i.isEven ? 0.6 : -0.45) + i * 2;
       line
-        ..strokeWidth = 1.1
-        ..color = MamiColors.tint(const Color(0xFF8BE9FF)).withValues(alpha: 0.5);
-      canvas.drawOval(orbit, line);
-      final a = t * (0.9 + i * 0.25) + i * 2;
-      fill.color = Colors.white;
-      canvas.drawCircle(
-          Offset(cos(a) * orbit.width / 2, sin(a) * orbit.height / 2), 2.4, fill);
-      canvas.restore();
+        ..strokeWidth = i == 1 ? 3 : 1.4
+        ..color = MamiColors.cyan.withValues(alpha: 0.75 - i * 0.12);
+      for (var k = 0; k < 2; k++) {
+        canvas.drawArc(Rect.fromCircle(center: c, radius: radius),
+            turn + k * pi, 1.5 + i * 0.3, false, line);
+      }
     }
 
-    // Parlak çekirdek.
-    final core = r * (0.2 + audio * 0.08);
+    // Baş.
+    final head = Rect.fromCircle(center: c, radius: r * 0.82);
     canvas.drawCircle(
         c,
-        core,
+        r * 0.82,
         fill
-          ..shader = RadialGradient(colors: [
-            Colors.white,
-            MamiColors.tint(const Color(0xE65CEBFF)),
-            MamiColors.tint(const Color(0x0022D3EE)),
-          ], stops: [0.15, 0.4, 1])
-              .createShader(Rect.fromCircle(center: c, radius: core)));
+          ..shader = RadialGradient(center: const Alignment(0, -0.4), colors: [
+            MamiColors.tint(const Color(0xFF2A4A86)),
+            MamiColors.tint(const Color(0xFF0B1530)),
+          ]).createShader(head));
     fill.shader = null;
+    canvas.drawCircle(
+        c,
+        r * 0.82,
+        line
+          ..strokeWidth = 2.5
+          ..color = MamiColors.cyan);
 
-    // Düşünürken dönen yaylar, dinlerken yayılan dalga.
-    if (state == AssistantState.thinking) {
-      line
-        ..strokeWidth = 3
-        ..color = MamiColors.cyan;
-      for (var i = 0; i < 3; i++) {
-        canvas.drawArc(Rect.fromCircle(center: c, radius: r * 1.12),
-            t * 2 + i * 2 * pi / 3, 0.8, false, line);
-      }
+    // Yüz siperi ve gözler.
+    final visor = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: c, width: r * 1.18, height: r * 0.72),
+        Radius.circular(r * 0.34));
+    canvas.drawRRect(visor, fill..color = const Color(0xFF040812));
+    canvas.drawRRect(
+        visor,
+        line
+          ..strokeWidth = 1.5
+          ..color = MamiColors.cyan.withValues(alpha: 0.6));
+    final blink = (t % 4.5) > 4.35 ? 0.15 : 1.0;
+    final open = blink *
+        switch (state) {
+          AssistantState.listening => 1.15 + audio * 0.3,
+          AssistantState.thinking => 0.45,
+          _ => 1.0,
+        };
+    final look = state == AssistantState.thinking ? sin(t * 2) * r * 0.08 : 0.0;
+    for (final side in const [-1, 1]) {
+      final eye = Rect.fromCenter(
+          center: c.translate(side * r * 0.24 + look, -r * 0.03),
+          width: r * 0.15,
+          height: r * 0.28 * open);
+      canvas.drawOval(
+          eye.inflate(r * 0.045),
+          fill..color = MamiColors.cyan.withValues(alpha: 0.35));
+      canvas.drawOval(
+          eye, fill..color = MamiColors.tint(const Color(0xFF9FF1FF)));
+    }
+    // Konuşurken ağız çizgisi ses ile oynar.
+    if (state == AssistantState.speaking) {
+      final h = r * (0.02 + audio * 0.08);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                  center: c.translate(0, r * 0.22),
+                  width: r * 0.22,
+                  height: h),
+              Radius.circular(h)),
+          fill..color = MamiColors.cyan);
     } else if (state == AssistantState.listening) {
-      for (var i = 0; i < 2; i++) {
-        final phase = (t * 0.7 + i * 0.5) % 1;
-        canvas.drawCircle(
-            c,
-            r * (1.03 + phase * 0.22),
-            line
-              ..strokeWidth = 1.6
-              ..color = MamiColors.cyan.withValues(alpha: (1 - phase) * 0.7));
-      }
+      final phase = (t * 0.8) % 1;
+      canvas.drawCircle(
+          c,
+          r * (0.9 + phase * 0.3),
+          line
+            ..strokeWidth = 1.6
+            ..color = MamiColors.cyan.withValues(alpha: (1 - phase) * 0.7));
     }
   }
 

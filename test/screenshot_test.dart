@@ -42,6 +42,8 @@ void main() {
 
   final shots = {
     'masaustu': (const Size(1280, 800), Section.chat),
+    'ana_masaustu': (const Size(1366, 900), Section.home),
+    'ana_mobil': (const Size(390, 844), Section.home),
     'mobil_sohbet': (const Size(390, 844), Section.chat),
     'mobil_gorevler': (const Size(390, 844), Section.tasks),
     'mobil_ayarlar': (const Size(390, 844), Section.settings),

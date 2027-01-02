@@ -65,15 +65,15 @@ Future<AppState> createState(Directory dir) async {
   double pitch() => settings.speechPitch;
   final wake = WakeListener(
       android ? AndroidSpeechEngine() : LinuxSpeechEngine());
-  bool pink() => settings.accent == 'pembe';
+  bool pink() => settings.femaleVoice;
   final femaleModel =
       femaleVoiceModel(Directory('${dir.path}/kadin_sesi'));
   final speaker = OwnSpeaker(
-      () => settings.ownVoice,
+      () => settings.ownVoice && settings.voiceChoice != 'cihaz',
       rate,
       android
           ? AndroidSpeaker(rate, () => pink() ? 1.15 : pitch(),
-              () => pink() ? '' : settings.voiceName)
+              () => settings.voiceName)
           : LinuxSpeaker(rate, pitch, female: pink));
   speaker.female =
       () => pink() && femaleModel.installed ? femaleModel.directory : null;
@@ -151,6 +151,7 @@ Future<AppState> createState(Directory dir) async {
             : PcmVoiceInput(controller.transcribe, linuxMic))),
   );
   state.femaleModel = femaleModel;
+  state.section = Section.home;
   state.deepModel = deepModel;
   state.deepRecognizer = deepRecognizer;
   state.mailPassword = SecureKeyStore('mail_password');

@@ -62,6 +62,24 @@ void main() {
     }
   });
 
+  testWidgets('ana sayfa gerçek verileri gösterir ve taşmaz', (tester) async {
+    app.stores.tasks.items.add(Task(id: '1', title: 'Deneme görevi'));
+    app.section = Section.home;
+    for (final size in const [
+      Size(360, 740),
+      Size(1024, 700),
+      Size(1366, 860),
+    ]) {
+      await open(tester, size);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Merhaba! 👋'), findsOneWidget);
+    }
+    expect(find.text('Deneme görevi'), findsOneWidget);
+    // Ana sayfadan çıkınca yenileme zamanlayıcısı kapanır.
+    app.go(Section.chat);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('bilgisayarda kamera küçük pencerede açılır', (tester) async {
     await open(tester, const Size(1366, 768));
     await app.takePhoto();

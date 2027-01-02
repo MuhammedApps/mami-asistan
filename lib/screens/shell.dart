@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/dialogs.dart';
 import 'camera_panel.dart';
 import 'chat.dart';
+import 'home.dart';
 import 'link.dart';
 import 'lists.dart';
 import 'profile.dart';
@@ -21,6 +22,7 @@ class Shell extends StatelessWidget {
   const Shell({super.key});
 
   Widget _body(AppState app, bool compact) => switch (app.section) {
+        Section.home => HomeScreen(compact: compact),
         Section.chat => ChatScreen(compact: compact),
         Section.profile => const ProfileScreen(),
         Section.tasks => const TasksScreen(),
@@ -104,17 +106,20 @@ class Shell extends StatelessWidget {
       );
 
   Widget _mobile(BuildContext context, AppState app) {
+    // Ortadaki düğme mikrofondur.
     const tabs = [
+      Section.home,
       Section.chat,
       Section.tasks,
-      Section.files,
-      Section.settings
+      Section.profile
     ];
     final index = tabs.indexOf(app.section);
     return Scaffold(
       appBar: AppBar(
         title: Text(
-            app.section == Section.chat ? 'MAMI ASİSTAN' : app.section.label,
+            app.section == Section.chat || app.section == Section.home
+                ? 'MAMI ASİSTAN'
+                : app.section.label,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         actions: [
           IconButton(
@@ -151,11 +156,27 @@ class Shell extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         height: 64,
         backgroundColor: MamiColors.background,
-        selectedIndex: index < 0 ? 0 : index,
-        onDestinationSelected: (i) => app.go(tabs[i]),
+        selectedIndex: index < 0 ? 0 : (index < 2 ? index : index + 1),
+        onDestinationSelected: (i) {
+          if (i == 2) {
+            app.toggleMic();
+          } else {
+            app.go(tabs[i < 2 ? i : i - 1]);
+          }
+        },
         destinations: [
-          for (final s in tabs)
+          for (final s in tabs.take(2))
             NavigationDestination(icon: Icon(s.icon), label: s.label),
+          NavigationDestination(
+              icon: CircleAvatar(
+                  radius: 19,
+                  backgroundColor: MamiColors.blue,
+                  child: const Icon(Icons.graphic_eq, color: Colors.white)),
+              label: 'Konuş'),
+          for (final s in tabs.skip(2))
+            NavigationDestination(
+                icon: Icon(s.icon),
+                label: s == Section.profile ? 'Profil' : s.label),
         ],
       ),
     );
